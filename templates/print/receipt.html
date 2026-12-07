@@ -1,0 +1,64 @@
+{% extends "print/base.html" %}
+{% block title %}Receipt {{ p.receipt_no }}{% endblock %}
+{% block bar_label %}Fee receipt {{ p.receipt_no }}{% endblock %}
+{% block style %}
+  @page { size: A5 landscape; margin: 0; }
+  .sheet { width: 210mm; min-height: 148mm; padding: 12mm 14mm; }
+  .head { display: flex; align-items: center; gap: 14px; padding-bottom: 12px; border-bottom: 2px solid var(--navy); }
+  .head img { width: 58px; height: 58px; border-radius: 14px; }
+  .head h1 { margin: 0; font-size: 19px; letter-spacing: .01em; color: var(--navy); }
+  .head .addr { font-size: 10.5px; color: var(--muted); line-height: 1.45; }
+  .head > div:nth-child(2) { flex: 1; min-width: 0; }
+  .head .doc { margin-left: auto; text-align: right; white-space: nowrap; flex: none; }
+  .doc .t { font-size: 11px; letter-spacing: .25em; color: var(--blue); font-weight: 700; }
+  .doc .n { font-size: 15px; font-weight: 800; margin-top: 2px; }
+  .meta { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 16px; margin: 14px 0; }
+  .meta div span { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  .meta div b { font-size: 13px; }
+  .items th { text-align: left; font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: #fff; background: var(--navy); padding: 8px 10px; }
+  .items td { padding: 10px; border-bottom: 1px solid var(--line); }
+  .items .r { text-align: right; }
+  .items .total td { font-weight: 800; font-size: 15px; border-bottom: 0; background: #f4f7ff; }
+  .words { margin-top: 10px; font-size: 12px; }
+  .foot { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 22px; }
+  .sign { text-align: center; font-size: 11px; color: var(--muted); }
+  .sign .line { width: 160px; border-top: 1px solid #98a1b8; margin-bottom: 4px; }
+  .stamp { position: absolute; left: 118mm; top: 90mm; transform: rotate(-14deg); border: 3px solid #12a150; color: #12a150; font-weight: 800; font-size: 26px; letter-spacing: .2em; padding: 4px 16px; border-radius: 8px; opacity: .22; }
+  .note { font-size: 10px; color: var(--muted); margin-top: 14px; border-top: 1px dashed var(--line); padding-top: 8px; }
+{% endblock %}
+{% block body %}
+<div class="sheet">
+  <div class="stamp">PAID</div>
+  <div class="head">
+    <img src="{{ static_url('img/logo.jpg') }}" alt="">
+    <div>
+      <h1>{{ institute.name|upper }}</h1>
+      <div class="addr">{{ institute.address }}<br>{{ institute.phone }} · {{ institute.email }} · {{ institute.website }}{% if institute.gstin %}<br>GSTIN: {{ institute.gstin }}{% endif %}</div>
+    </div>
+    <div class="doc"><div class="t">FEE RECEIPT</div><div class="n">{{ p.receipt_no }}</div><div class="muted" style="font-size:11px">{{ p.paid_on|d }}</div></div>
+  </div>
+
+  <div class="meta">
+    <div><span>Received from</span><b>{{ p.full_name }}</b></div>
+    <div><span>Roll no.</span><b>{{ p.roll_no }}</b></div>
+    <div><span>Class</span><b>{{ p.class_name }}</b></div>
+    <div><span>Program</span><b>{{ p.program or '—' }}</b></div>
+  </div>
+
+  <table class="items">
+    <thead><tr><th style="width:52%">Particulars</th><th>Mode</th><th>Reference</th><th class="r">Amount</th></tr></thead>
+    <tbody>
+      <tr><td>{{ p.fee_title or 'Fee payment' }}{% if p.note %}<div class="muted" style="font-size:11px">{{ p.note }}</div>{% endif %}</td><td style="white-space:nowrap">{{ p.method }}</td><td>{{ p.reference or '—' }}</td><td class="r">{{ p.amount|inr }}</td></tr>
+      <tr class="total"><td colspan="3">Amount received</td><td class="r">{{ p.amount|inr }}</td></tr>
+    </tbody>
+  </table>
+  <div class="words"><b>In words:</b> {{ p.amount|words }}</div>
+  {% if balance is not none %}<div class="words muted">Balance remaining for this fee after this payment: <b style="color:var(--ink)">{{ balance|inr }}</b></div>{% endif %}
+
+  <div class="foot">
+    <div class="muted" style="font-size:11px">Received by: {{ p.receiver or 'Accounts office' }}</div>
+    <div class="sign"><div class="line"></div>Authorised signatory</div>
+  </div>
+  <div class="note">This is a computer-generated receipt and is valid without a signature. Please keep it for your records.</div>
+</div>
+{% endblock %}

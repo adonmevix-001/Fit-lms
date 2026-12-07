@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% set page_title = "New invoice" %}
+{% block page_sub %}Invoice number {{ next_no }} will be assigned{% endblock %}
+{% block content %}
+<a class="btn btn-ghost btn-sm mb" href="{{ url_for('admin.invoices') }}">{{ icon('back', size=14) }} All invoices</a>
+<form method="post" id="inv-form">
+  {{ csrf_field() }}
+  <div class="grid cols-3">
+    <div class="span-2 stack">
+      <div class="card">
+        <div class="card-head"><div><h2>Bill to</h2><p>A school, company or individual — or pick a student to fill it in</p></div>
+          <select id="pick-student" name="student_id" style="width:auto;height:34px;font-size:13px">
+            <option value="">Link a student (optional)</option>
+            {% for st in students %}<option value="{{ st.id }}" data-name="{{ st.full_name }}" data-email="{{ st.email or '' }}" data-addr="{{ st.address or '' }}">{{ st.full_name }} · {{ st.roll_no }}</option>{% endfor %}
+          </select></div>
+        <div class="card-body form-grid">
+          <div class="field"><label>Name</label><input type="text" name="bill_to_name" id="b-name" required placeholder="e.g. Sunrise Public School"></div>
+          <div class="field"><label>Email</label><input type="email" name="bill_to_email" id="b-email"></div>
+          <div class="field"><label>Address</label><input type="text" name="bill_to_address" id="b-addr"></div>
+          <div class="field"><label>GSTIN <span class="muted">(optional)</span></label><input type="text" name="bill_to_gstin" maxlength="15"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><div><h2>Line items</h2></div><button type="button" class="btn btn-outline btn-sm" id="add-row">{{ icon('plus', size=14) }} Add line</button></div>
+        <div class="table-wrap"><table class="table" id="items">
+          <thead><tr><th>Description</th><th style="width:90px">Qty</th><th style="width:150px">Rate (₹)</th><th class="num" style="width:140px">Amount</th><th style="width:44px"></th></tr></thead>
+          <tbody></tbody>
+        </table></div>
+      </div>
+
+      <div class="card card-body field"><label>Notes &amp; payment terms</label>
+        <textarea name="notes" rows="3" placeholder="e.g. Payment by bank transfer within 15 days."></textarea></div>
+    </div>
+
+    <div class="stack" style="align-self:start;position:sticky;top:90px">
+      <div class="card">
+        <div class="card-head"><h2>Details</h2></div>
+        <div class="card-body form-grid">
+          <div class="field"><label>Invoice date</label><input type="date" name="issue_date" value="{{ today.isoformat() }}"></div>
+          <div class="field"><label>Due date</label><input type="date" name="due_date"></div>
+          <div class="field"><label>GST %</label><input type="number" name="tax_percent" id="tax" value="18" min="0" max="100" step="0.01"></div>
+          <div class="field"><label>Discount (₹)</label><input type="number" name="discount" id="discount" value="0" min="0" step="0.01"></div>
+        </div>
+      </div>
+      <div class="card card-body">
+        <table class="table" style="font-size:14px">
+          <tr><td>Subtotal</td><td class="num" id="t-sub">₹0.00</td></tr>
+          <tr><td>Discount</td><td class="num" id="t-disc">₹0.00</td></tr>
+          <tr><td>GST</td><td class="num" id="t-tax">₹0.00</td></tr>
+          <tfoot><tr><td>Total</td><td class="num" id="t-total" style="font-size:18px">₹0.00</td></tr></tfoot>
+        </table>
+        <button class="btn btn-primary btn-block mt" type="submit">{{ icon('file', size=16) }} Create invoice</button>
+      </div>
+    </div>
+  </div>
+</form>
+<template id="row-tpl">
+  <tr>
+    <td><input type="text" name="item_desc" placeholder="e.g. Robotics lab kit" required></td>
+    <td><input type="number" name="item_qty" value="1" min="0.01" step="0.01"></td>
+    <td><input type="number" name="item_rate" value="0" min="0" step="0.01"></td>
+    <td class="num amt">₹0.00</td>
+    <td><button type="button" class="btn btn-ghost btn-sm icon-btn del" title="Remove">{{ icon('x', size=14) }}</button></td>
+  </tr>
+</template>
+{% endblock %}
+{% block scripts %}
+<script>
+  (function () {
+    const body = document.querySelector('#items tbody'), tpl = document.getElementById('row-tpl');
+    const inr = n => '₹' + Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    function recalc() {
+      let sub = 0;
+      body.querySelectorAll('tr').forEach(tr => {
+        const q = parseFloat(tr.querySelector('[name=item_qty]').value) || 0, r = parseFloat(tr.querySelector('[name=item_rate]').value) || 0;
+        tr.querySelector('.amt').textContent = inr(q * r); sub += q * r;
+      });
+      const disc = Math.min(parseFloat(document.getElementById('discount').value) || 0, sub);
+      const tax = (sub - disc) * (parseFloat(document.getElementById('tax').value) || 0) / 100;
+      document.getElementById('t-sub').textContent = inr(sub);
+      document.getElementById('t-disc').textContent = '− ' + inr(disc);
+      document.getElementById('t-tax').textContent = inr(tax);
+      document.getElementById('t-total').textContent = inr(sub - disc + tax);
+    }
+    function addRow() { body.appendChild(tpl.content.cloneNode(true)); recalc(); }
+    document.getElementById('add-row').addEventListener('click', addRow);
+    body.addEventListener('click', e => { if (e.target.closest('.del') && body.rows.length > 1) { e.target.closest('tr').remove(); recalc(); } });
+    document.getElementById('inv-form').addEventListener('input', recalc);
+    document.getElementById('pick-student').addEventListener('change', e => {
+      const o = e.target.selectedOptions[0]; if (!o.value) return;
+      document.getElementById('b-name').value = o.dataset.name;
+      document.getElementById('b-email').value = o.dataset.email;
+      document.getElementById('b-addr').value = o.dataset.addr;
+    });
+    addRow();
+  })();
+</script>
+{% endblock %}

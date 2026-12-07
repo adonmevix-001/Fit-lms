@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block public %}
+<div class="login">
+  <section class="login-art">
+    <div class="eyebrow">Education Technology · Engineering Innovation</div>
+    <div class="logo-wrap"><img src="{{ static_url('img/logo.jpg') }}" alt="Future Innovation Technologies logo"></div>
+    <h2>Future Innovation Technologies <em>Portal</em></h2>
+    <p>{{ institute.tagline }} One place for attendance, classes, assignments, results, fees and certificates.</p>
+    <div class="chips">
+      <span>Robotics</span><span>Artificial Intelligence</span><span>IoT</span><span>Embedded Systems</span>
+      <span>Coding</span><span>3D Printing &amp; Drones</span>
+    </div>
+    <div class="foot">{{ institute.address }}<br><a href="mailto:{{ institute.email }}">{{ institute.email }}</a> · <a href="{{ institute.website_url }}" target="_blank" rel="noopener">{{ institute.website }}</a>
+      <div class="credit">Developed and maintained by <strong>ADON MEVIX</strong><br><a href="mailto:adonmevix@gmail.com">adonmevix@gmail.com</a></div>
+    </div>
+  </section>
+
+  <section class="login-form">
+    <div class="login-card">
+      <div class="card">
+        <h1>Welcome back</h1>
+        <p class="muted">Choose how you're signing in.</p>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}<div class="flashes" style="margin:14px 0 0">
+            {% for cat, msg in messages %}<div class="flash flash-{{ cat }}">{{ icon('alert', size=16) }}<span>{{ msg }}</span></div>{% endfor %}
+          </div>{% endif %}
+        {% endwith %}
+
+        <form method="post" action="{{ url_for('auth.login') }}" autocomplete="on">
+          {{ csrf_field() }}
+          <input type="hidden" name="next" value="{{ next }}">
+          <div class="roles" role="radiogroup" aria-label="Sign in as">
+            <input type="radio" id="r-student" name="role" value="student" {{ 'checked' if role == 'student' }}>
+            <label for="r-student">{{ icon('cap', size=22) }}Student</label>
+            <input type="radio" id="r-staff" name="role" value="staff" {{ 'checked' if role == 'staff' }}>
+            <label for="r-staff">{{ icon('users', size=22) }}Staff</label>
+            <input type="radio" id="r-admin" name="role" value="admin" {{ 'checked' if role == 'admin' }}>
+            <label for="r-admin">{{ icon('shield', size=22) }}Admin</label>
+          </div>
+
+          <div class="stack" style="gap:14px">
+            <div class="field">
+              <label for="username" id="user-label">{{ 'Roll number' if role == 'student' else 'Username' }}</label>
+              <input type="text" id="username" name="username" required autofocus autocapitalize="off"
+                     placeholder="{{ 'e.g. FIT26001' if role == 'student' else 'Your username' }}" value="{{ request.form.username or '' }}">
+            </div>
+            <div class="field">
+              <label for="password">Password</label>
+              <div class="pw">
+                <input type="password" id="password" name="password" required placeholder="••••••••">
+                <button type="button" aria-label="Show password" onclick="const p=document.getElementById('password');p.type=p.type==='password'?'text':'password'">{{ icon('eye', size=17) }}</button>
+              </div>
+            </div>
+            <button class="btn btn-primary btn-block" type="submit" style="height:44px">{{ icon('lock', size=16) }} Sign in</button>
+          </div>
+        </form>
+      </div>
+      <p class="small muted" style="text-align:center;margin-top:16px">Trouble signing in? Contact <a href="mailto:{{ institute.email }}">{{ institute.email }}</a></p>
+      <p class="credit-mobile">Developed and maintained by <strong>ADON MEVIX</strong><br><a href="mailto:adonmevix@gmail.com">adonmevix@gmail.com</a></p>
+    </div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  (function () {
+    const label = document.getElementById('user-label');
+    const input = document.getElementById('username');
+    function sync(role) {
+      label.textContent = role === 'student' ? 'Roll number' : 'Username';
+      input.placeholder = role === 'student' ? 'e.g. FIT26001' : 'Your username';
+    }
+    document.querySelectorAll('input[name=role]').forEach(r => r.addEventListener('change', () => sync(r.value)));
+  })();
+</script>
+{% endblock %}

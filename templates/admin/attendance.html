@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import badge, empty, pct_bar %}
+{% set page_title = "Attendance" %}
+{% block page_sub %}Student attendance reports and daily staff attendance{% endblock %}
+{% block content %}
+<div class="tabs">
+  <a href="?tab=students" class="{{ 'on' if tab == 'students' }}">{{ icon('cap', size=15) }} Students</a>
+  <a href="?tab=staff" class="{{ 'on' if tab == 'staff' }}">{{ icon('briefcase', size=15) }} Staff</a>
+</div>
+
+{% if tab == 'staff' %}
+<div class="grid cols-3">
+  <form class="card span-2" method="post" action="{{ url_for('admin.staff_attendance_save') }}">
+    {{ csrf_field() }}
+    <div class="card-head">
+      <div class="row" style="gap:12px">
+        <h2>Staff attendance</h2>
+        <input type="date" name="date" value="{{ staff_day }}" max="{{ today.isoformat() }}" style="width:auto;height:34px"
+               onchange="location.href='?tab=staff&date='+this.value">
+      </div>
+      <button type="button" class="btn btn-outline btn-sm" data-mark-all="Present">{{ icon('check', size=14) }} All present</button>
+    </div>
+    {% if staff %}
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Employee</th><th class="right">Status</th></tr></thead>
+      <tbody>
+      {% for e in staff %}
+        {% set cur = e.status or 'Present' %}
+        <tr>
+          <td><div class="cell-title">{{ e.name }}</div><div class="cell-sub">{{ e.emp_code }} · {{ e.designation }}{% if not e.status %} · <span style="color:var(--amber)">not marked</span>{% endif %}</div></td>
+          <td class="right"><div class="seg">
+            {% for s, c in [('Present','p'), ('Half Day','l'), ('Leave','n'), ('Absent','a')] %}
+            <input type="radio" id="e{{ e.id }}{{ c }}" name="e{{ e.id }}" value="{{ s }}" {{ 'checked' if cur == s }}><label class="{{ c }}" for="e{{ e.id }}{{ c }}">{{ s }}</label>
+            {% endfor %}
+          </div></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    <div class="card-foot row between"><span class="small muted">{{ staff_day|d('%A, %d %B %Y') }}</span><button class="btn btn-primary" type="submit">{{ icon('check', size=16) }} Save staff attendance</button></div>
+    {% else %}{{ empty('No active employees', '', 'briefcase') }}{% endif %}
+  </form>
+
+  <div class="card" style="align-self:start">
+    <div class="card-head"><div><h2>This month</h2><p>Up to {{ staff_day|d('%d %b') }}</p></div></div>
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Employee</th><th class="num">P</th><th class="num">½</th><th class="num">L</th><th class="num">A</th></tr></thead>
+      <tbody>
+      {% for e in staff %}{% set m = staff_month.get(e.id) %}
+        <tr><td class="small">{{ e.name }}</td><td class="num">{{ m.present if m else 0 }}</td><td class="num">{{ m.half if m else 0 }}</td><td class="num">{{ m.leave if m else 0 }}</td><td class="num">{{ m.absent if m else 0 }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+</div>
+
+{% else %}
+<div class="grid cols-4 mb">
+  {% for c in today_by_class %}
+  {% set p = (c.attended * 100 / c.total)|round|int %}
+  <div class="card stat"><div class="ic ic-{{ 'green' if p >= 85 else 'orange' }}">{{ icon('calendar', size=20) }}</div>
+    <div><div class="label">{{ c.class_name }} · today</div><div class="value">{{ p }}%</div><div class="sub">{{ c.periods }} period{{ 's' if c.periods != 1 }} marked</div></div></div>
+  {% else %}
+  <div class="card card-pad span-2 small muted">No student attendance has been marked today yet.</div>
+  {% endfor %}
+</div>
+
+<div class="card">
+  <form class="card-body filters" method="get" style="border-bottom:1px solid var(--line-2)">
+    <input type="hidden" name="tab" value="students">
+    <div class="field"><label>Class</label><select name="class" onchange="this.form.subject.value='';this.form.submit()">{% for c in classes %}<option {{ 'selected' if c == cls }}>{{ c }}</option>{% endfor %}</select></div>
+    <div class="field" style="min-width:220px"><label>Subject</label><select name="subject"><option value="">All subjects</option>{% for s in subjects %}<option value="{{ s.id }}" {{ 'selected' if s.id == subject_id }}>{{ s.name }}</option>{% endfor %}</select></div>
+    <div class="field"><label>From</label><input type="date" name="from" value="{{ start }}"></div>
+    <div class="field"><label>To</label><input type="date" name="to" value="{{ end }}"></div>
+    <button class="btn btn-dark" style="height:36px" type="submit">Show report</button>
+    <button class="btn btn-ghost" style="height:36px" type="button" onclick="window.print()">{{ icon('printer', size=14) }} Print</button>
+  </form>
+  {% if report %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Roll no.</th><th>Student</th><th class="num">Classes</th><th class="num">Present</th><th class="num">Late</th><th class="num">Absent</th><th style="width:26%">Attendance</th></tr></thead>
+    <tbody>
+    {% for r in report %}
+      {% set p = (((r.present or 0) + (r.late or 0)) * 100 / r.total)|round(1) if r.total else none %}
+      <tr>
+        <td class="mono">{{ r.roll_no }}</td><td class="cell-title">{{ r.full_name }}</td>
+        <td class="num">{{ r.total }}</td><td class="num">{{ r.present or 0 }}</td><td class="num">{{ r.late or 0 }}</td><td class="num">{{ r.absent or 0 }}</td>
+        <td><div class="row" style="flex-wrap:nowrap"><div style="flex:1">{{ pct_bar(p) }}</div><b class="small" style="width:52px;text-align:right">{{ p if p is not none else '–' }}{{ '%' if p is not none }}</b></div>
+          {% if p is not none and p < 75 %}<div class="cell-sub" style="color:var(--red)">Below 75%</div>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}{{ empty('No students in ' ~ cls, '', 'users') }}{% endif %}
+</div>
+{% endif %}
+{% endblock %}

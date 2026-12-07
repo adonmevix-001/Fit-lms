@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import badge, empty, confirm_post, pct_bar %}
+{% set page_title = sub.name %}
+{% block page_sub %}{{ sub.code }} · {{ sub.class_name }}{% endblock %}
+{% block content %}
+<div class="row between mb">
+  <a class="btn btn-ghost btn-sm" href="{{ url_for('staff.subjects') }}">{{ icon('back', size=14) }} All subjects</a>
+  <div class="row">
+    <a class="btn btn-outline btn-sm" href="{{ url_for('staff.attendance', subject=sub.id) }}">{{ icon('calendar', size=14) }} Mark attendance</a>
+    <a class="btn btn-primary btn-sm" href="{{ url_for('staff.topics') }}">{{ icon('bulb', size=14) }} Log today's class</a>
+  </div>
+</div>
+
+{% set ungraded = submissions|selectattr('marks', 'none')|list|length %}
+<div class="tabs">
+  <a href="?tab=syllabus" class="{{ 'on' if tab == 'syllabus' }}">{{ icon('book', size=15) }} Syllabus <span class="n">{{ units|length }}</span></a>
+  <a href="?tab=assignments" class="{{ 'on' if tab == 'assignments' }}">{{ icon('clipboard', size=15) }} Assignments <span class="n">{{ assignments|length }}</span></a>
+  <a href="?tab=submissions" class="{{ 'on' if tab == 'submissions' }}">{{ icon('inbox', size=15) }} Submissions <span class="n">{{ ungraded }} to grade</span></a>
+  <a href="?tab=students" class="{{ 'on' if tab == 'students' }}">{{ icon('users', size=15) }} Students <span class="n">{{ roster|length }}</span></a>
+  <a href="?tab=settings" class="{{ 'on' if tab == 'settings' }}">{{ icon('edit', size=15) }} Subject details</a>
+</div>
+
+{% if tab == 'assignments' %}
+<div class="grid cols-3">
+  <div class="card span-2">
+    {% if assignments %}
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Assignment</th><th>Due</th><th class="num">Marks</th><th class="num">Submitted</th><th></th></tr></thead>
+      <tbody>
+      {% for a in assignments %}
+        <tr>
+          <td><div class="cell-title">{{ a.title }}</div>{% if a.description %}<div class="cell-sub">{{ a.description|truncate(90) }}</div>{% endif %}</td>
+          <td class="nowrap">{{ a.due_date|d }}{% if a.due_date < today.isoformat() %}<div class="cell-sub">Closed</div>{% endif %}</td>
+          <td class="num">{{ a.max_marks }}</td>
+          <td class="num">{{ a.submitted }} / {{ roster|length }}{% if a.ungraded %}<div class="cell-sub">{{ a.ungraded }} to grade</div>{% endif %}</td>
+          <td class="right">{{ confirm_post(url_for('staff.assignment_delete', assignment_id=a.id), '', 'Delete this assignment and all its submissions?', 'btn btn-danger btn-sm icon-btn') }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}{{ empty('No assignments yet', 'Create one with the form.', 'clipboard') }}{% endif %}
+  </div>
+  <div class="card" style="align-self:start">
+    <div class="card-head"><h2>New assignment</h2></div>
+    <form method="post" action="{{ url_for('staff.assignment_add', subject_id=sub.id) }}" class="card-body stack" style="gap:12px">
+      {{ csrf_field() }}
+      <div class="field"><label>Title</label><input type="text" name="title" required></div>
+      <div class="field"><label>Instructions</label><textarea name="description" rows="4"></textarea></div>
+      <div class="form-grid">
+        <div class="field"><label>Due date</label><input type="date" name="due_date" required value="{{ default_due }}" min="{{ today.isoformat() }}"></div>
+        <div class="field"><label>Max marks</label><input type="number" name="max_marks" value="10" min="1" max="1000"></div>
+      </div>
+      <button class="btn btn-primary" type="submit">{{ icon('plus', size=16) }} Publish assignment</button>
+    </form>
+  </div>
+</div>
+
+{% elif tab == 'submissions' %}
+<div class="card">
+  {% if submissions %}
+  <div class="list">
+    {% for s in submissions %}
+    <div class="list-item" style="display:block">
+      <div class="row between" style="align-items:flex-start">
+        <div>
+          <div class="row" style="gap:8px"><span class="cell-title">{{ s.full_name }}</span><span class="tag tag-navy">{{ s.roll_no }}</span>{{ badge('Graded' if s.marks is not none else 'Submitted') }}</div>
+          <div class="small muted">{{ s.title }} · submitted {{ s.submitted_at|dt }}</div>
+        </div>
+        {% if s.file_name %}<a class="btn btn-outline btn-sm" href="{{ url_for('documents.upload', name=s.file_name) }}">{{ icon('download', size=14) }} {{ s.file_name.split('_', 2)[-1]|truncate(28) }}</a>{% endif %}
+      </div>
+      {% if s.answer %}<div class="panel small" style="border-style:solid">{{ s.answer }}</div>{% endif %}
+      <form method="post" action="{{ url_for('staff.grade_submission', submission_id=s.id) }}" class="row mt" style="margin-top:10px">
+        {{ csrf_field() }}
+        <input type="number" name="marks" step="0.5" min="0" max="{{ s.max_marks }}" value="{{ s.marks if s.marks is not none else '' }}" placeholder="Marks" style="width:110px;height:34px" required>
+        <span class="small muted">/ {{ s.max_marks }}</span>
+        <input type="text" name="feedback" value="{{ s.feedback or '' }}" placeholder="Feedback for the student" style="flex:1;min-width:180px;height:34px">
+        <button class="btn btn-sm {{ 'btn-outline' if s.marks is not none else 'btn-primary' }}" type="submit">{{ icon('check', size=14) }} {{ 'Update' if s.marks is not none else 'Save marks' }}</button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}{{ empty('No submissions yet', 'Student submissions will appear here.', 'inbox') }}{% endif %}
+</div>
+
+{% elif tab == 'students' %}
+<div class="card">
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Roll no.</th><th>Student</th><th class="num">Classes</th><th style="width:30%">Attendance in this subject</th></tr></thead>
+    <tbody>
+    {% for st in roster %}
+      {% set p = ((st.attended * 100 / st.total)|round(1)) if st.total else none %}
+      <tr><td class="mono">{{ st.roll_no }}</td><td class="cell-title">{{ st.full_name }}</td><td class="num">{{ st.attended }} / {{ st.total }}</td>
+        <td><div class="row" style="flex-wrap:nowrap"><div style="flex:1">{{ pct_bar(p) }}</div><b class="small" style="width:46px;text-align:right">{{ p if p is not none else '–' }}{{ '%' if p is not none }}</b></div></td></tr>
+    {% else %}<tr><td colspan="4" class="muted">No students in {{ sub.class_name }} yet.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+
+{% elif tab == 'settings' %}
+<div class="grid cols-2">
+  <div class="card">
+    <div class="card-head"><h2>Subject details</h2></div>
+    <form method="post" action="{{ url_for('staff.subject_edit', subject_id=sub.id) }}" class="card-body stack" style="gap:14px">
+      {{ csrf_field() }}
+      <div class="form-grid">
+        <div class="field"><label>Code</label><input type="text" value="{{ sub.code }}" disabled></div>
+        <div class="field"><label>Class</label><input type="text" value="{{ sub.class_name }}" disabled></div>
+        <div class="field full"><label>Name</label><input type="text" name="name" value="{{ sub.name }}" required></div>
+        <div class="field full"><label>Description</label><textarea name="description" rows="4">{{ sub.description or '' }}</textarea></div>
+      </div>
+      <div><button class="btn btn-primary" type="submit">{{ icon('check', size=16) }} Save</button></div>
+    </form>
+  </div>
+  <div class="card card-pad" style="align-self:start">
+    <h3>Delete subject</h3>
+    <p class="small muted" style="margin:6px 0 14px">Only possible while the subject has no attendance or results recorded.</p>
+    {{ confirm_post(url_for('staff.subject_delete', subject_id=sub.id), 'Delete subject', 'Delete ' ~ sub.name ~ ' with its syllabus and assignments?') }}
+  </div>
+</div>
+
+{% else %}
+<div class="grid cols-3">
+  <div class="card span-2">
+    {% if units %}
+      {% for u in units %}
+      <details class="drop unit {{ 'done' if u.status == 'Completed' }}" style="display:block">
+        <summary style="display:grid;grid-template-columns:44px 1fr auto;gap:14px;align-items:start">
+          <div class="no">{{ u.unit_no }}</div>
+          <div><div class="cell-title">{{ u.title }}</div><div class="small muted">{{ u.topics }}</div></div>
+          <div class="row" style="gap:6px">{{ badge(u.status) }}<span class="btn btn-ghost btn-sm icon-btn">{{ icon('edit', size=14) }}</span></div>
+        </summary>
+        <form method="post" action="{{ url_for('staff.syllabus_update', unit_id=u.id) }}" class="panel form-grid three">
+          {{ csrf_field() }}
+          <div class="field"><label>Unit no.</label><input type="number" name="unit_no" value="{{ u.unit_no }}" min="1"></div>
+          <div class="field" style="grid-column:span 2"><label>Title</label><input type="text" name="title" value="{{ u.title }}"></div>
+          <div class="field full"><label>Topics</label><textarea name="topics" rows="2">{{ u.topics or '' }}</textarea></div>
+          <div class="field full"><label>Status</label>
+            <div class="seg">
+              {% for s in statuses %}<input type="radio" id="u{{ u.id }}-{{ loop.index }}" name="status" value="{{ s }}" {{ 'checked' if s == u.status }}><label class="{{ 'p' if s == 'Completed' else ('l' if s == 'In Progress' else 'n') }}" for="u{{ u.id }}-{{ loop.index }}">{{ s }}</label>{% endfor %}
+            </div>
+          </div>
+          <div class="full row between">
+            <button class="btn btn-primary btn-sm" type="submit">{{ icon('check', size=14) }} Save unit</button>
+            <button class="btn btn-danger btn-sm" type="submit" form="del-u{{ u.id }}">{{ icon('trash', size=14) }} Remove unit</button>
+          </div>
+        </form>
+        <form id="del-u{{ u.id }}" method="post" action="{{ url_for('staff.syllabus_delete', unit_id=u.id) }}" onsubmit="return confirm('Remove this unit from the syllabus?')">{{ csrf_field() }}</form>
+      </details>
+      {% endfor %}
+    {% else %}{{ empty('No syllabus yet', 'Add units with the form. Students see them right away.', 'book') }}{% endif %}
+  </div>
+  <div class="card" style="align-self:start">
+    <div class="card-head"><h2>Add syllabus unit</h2></div>
+    <form method="post" action="{{ url_for('staff.syllabus_add', subject_id=sub.id) }}" class="card-body stack" style="gap:12px">
+      {{ csrf_field() }}
+      <div class="form-grid three">
+        <div class="field"><label>Unit</label><input type="number" name="unit_no" value="{{ (units|map(attribute='unit_no')|max or 0) + 1 }}" min="1"></div>
+        <div class="field" style="grid-column:span 2"><label>Title</label><input type="text" name="title" required></div>
+      </div>
+      <div class="field"><label>Topics covered</label><textarea name="topics" rows="3" placeholder="Separate topics with commas"></textarea></div>
+      <div class="field"><label>Status</label><select name="status">{% for s in statuses %}<option>{{ s }}</option>{% endfor %}</select></div>
+      <button class="btn btn-primary" type="submit">{{ icon('plus', size=16) }} Add unit</button>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

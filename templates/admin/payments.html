@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import stat, badge, empty %}
+{% set page_title = "Payments ERP" %}
+{% block page_sub %}Receive payments, verify online transfers and issue receipts{% endblock %}
+{% block content %}
+{% include "admin/_finance_tabs.html" %}
+<div class="grid cols-4 mb">
+  {{ stat('Collected today', totals.today|inr0, today.strftime('%d %b'), 'rupee', 'green') }}
+  {{ stat('This month', totals.month|inr0, today.strftime('%B'), 'trend', 'blue') }}
+  {{ stat('Awaiting verification', pending|length, totals.pending_amt|inr0, 'inbox', 'orange') }}
+  {{ stat('Outstanding dues', totals.outstanding|inr0, open_fees|length ~ ' open fee items', 'wallet', 'red') }}
+</div>
+
+<div class="grid cols-2 mb">
+  <div class="card" id="record">
+    <div class="card-head"><div><h2>Receive a payment</h2><p>Cash or offline payment at the office — verified immediately</p></div></div>
+    <form method="post" action="{{ url_for('admin.payment_record') }}" class="card-body form-grid">
+      {{ csrf_field() }}
+      <div class="field full"><label>Student</label>
+        <select name="student_id" id="pay-student" required>
+          <option value="">Choose a student</option>
+          {% for st in students %}<option value="{{ st.id }}" {{ 'selected' if preselect == st.id }}>{{ st.full_name }} · {{ st.roll_no }} · {{ st.class_name }}</option>{% endfor %}
+        </select></div>
+      <div class="field full"><label>Fee</label>
+        <select name="fee_id" id="pay-fee" required><option value="">Choose a student first</option></select>
+        <span class="hint" id="fee-hint"></span></div>
+      <div class="field"><label>Amount (₹)</label><input type="number" name="amount" id="pay-amount" step="0.01" min="1" required></div>
+      <div class="field"><label>Method</label><select name="method" id="pay-method">{% for m in methods %}<option>{{ m }}</option>{% endfor %}</select></div>
+      <div class="field"><label>Reference / UTR / cheque no.</label><input type="text" name="reference" id="pay-ref" placeholder="Not needed for cash"></div>
+      <div class="field"><label>Received on</label><input type="date" name="paid_on" value="{{ today.isoformat() }}" max="{{ today.isoformat() }}"></div>
+      <div class="field full"><label>Note <span class="muted">(optional)</span></label><input type="text" name="note"></div>
+      <div class="full"><button class="btn btn-primary" type="submit">{{ icon('receipt', size=16) }} Save &amp; print receipt</button></div>
+    </form>
+  </div>
+
+  <div class="card" style="align-self:start">
+    <div class="card-head"><div><h2>Verify online payments</h2><p>Match the reference with your bank or UPI statement</p></div>{% if pending %}<span class="badge b-warn">{{ pending|length }} waiting</span>{% endif %}</div>
+    {% if pending %}
+    <div class="list">
+      {% for p in pending %}
+      <div class="list-item" style="display:block">
+        <div class="row between">
+          <div><div class="cell-title">{{ p.full_name }} <span class="small muted">· {{ p.roll_no }} · {{ p.class_name }}</span></div>
+            <div class="small muted">{{ p.fee_title or 'Payment' }} · {{ p.method }} · paid {{ p.paid_on|d }}</div>
+            <div class="small">Ref: <span class="mono">{{ p.reference }}</span>{% if p.note %} · {{ p.note }}{% endif %}</div></div>
+          <b style="font-size:16px">{{ p.amount|inr }}</b>
+        </div>
+        <div class="row mt" style="margin-top:10px">
+          <form method="post" action="{{ url_for('admin.payment_verify', payment_id=p.id) }}" class="inline">
+            {{ csrf_field() }}<input type="hidden" name="action" value="approve">
+            <button class="btn btn-success btn-sm">{{ icon('check', size=14) }} Verify &amp; issue receipt</button>
+          </form>
+          <details class="drop" style="flex:1">
+            <summary><span class="btn btn-danger btn-sm">{{ icon('x', size=14) }} Reject</span></summary>
+            <form method="post" action="{{ url_for('admin.payment_verify', payment_id=p.id) }}" class="panel row">
+              {{ csrf_field() }}<input type="hidden" name="action" value="reject">
+              <input type="text" name="reason" placeholder="Reason shown to the student" style="flex:1;height:34px">
+              <button class="btn btn-danger btn-sm">Confirm</button>
+            </form>
+          </details>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}{{ empty('All caught up', 'No online payments waiting.', 'check') }}{% endif %}
+  </div>
+</div>
+
+
+
+<div class="card">
+  <div class="card-head"><div><h2>Transactions</h2><p>{{ ledger|length }} shown · {{ ledger|selectattr('status','equalto','Verified')|sum(attribute='amount')|inr }} verified</p></div>
+    <a class="btn btn-outline btn-sm" href="{{ url_for('admin.payments', export='csv', **filters) }}">{{ icon('download', size=14) }} Export CSV</a></div>
+  <form class="card-body filters" method="get" style="border-bottom:1px solid var(--line-2)">
+    <div class="field" style="min-width:220px"><label>Search</label><input type="search" name="q" value="{{ filters.q }}" placeholder="Name, roll no., receipt, ref"></div>
+    <div class="field"><label>Status</label><select name="status"><option value="">All</option>{% for s in ['Verified','Pending','Rejected'] %}<option {{ 'selected' if filters.status == s }}>{{ s }}</option>{% endfor %}</select></div>
+    <div class="field"><label>Method</label><select name="method"><option value="">All</option>{% for m in methods %}<option {{ 'selected' if filters.method == m }}>{{ m }}</option>{% endfor %}</select></div>
+    <div class="field"><label>From</label><input type="date" name="from" value="{{ filters['from'] }}"></div>
+    <div class="field"><label>To</label><input type="date" name="to" value="{{ filters.to }}"></div>
+    <button class="btn btn-dark" style="height:36px" type="submit">Filter</button>
+    {% if filters.values()|select|list %}<a class="btn btn-ghost" style="height:36px" href="{{ url_for('admin.payments') }}">Clear</a>{% endif %}
+  </form>
+  {% if ledger %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Date</th><th>Receipt</th><th>Student</th><th>Fee</th><th>Method</th><th class="num">Amount</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for p in ledger %}
+      <tr>
+        <td class="nowrap">{{ p.paid_on|d }}</td>
+        <td class="mono nowrap">{{ p.receipt_no or '—' }}</td>
+        <td><div class="cell-title">{{ p.full_name }}</div><div class="cell-sub">{{ p.roll_no }} · {{ p.class_name }}</div></td>
+        <td>{{ p.fee_title or '—' }}</td>
+        <td><div>{{ p.method }}</div><div class="cell-sub mono">{{ p.reference or '' }}</div></td>
+        <td class="num"><b>{{ p.amount|inr }}</b></td>
+        <td>{{ badge(p.status) }}</td>
+        <td class="right">{% if p.status == 'Verified' %}<a class="btn btn-ghost btn-sm icon-btn" target="_blank" title="Print receipt" href="{{ url_for('documents.receipt', payment_id=p.id) }}">{{ icon('printer', size=15) }}</a>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}{{ empty('No transactions match', 'Try clearing the filters.', 'receipt') }}{% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  (function () {
+    const fees = {{ open_fees|tojson }};
+    const st = document.getElementById('pay-student'), fee = document.getElementById('pay-fee'),
+          amt = document.getElementById('pay-amount'), hint = document.getElementById('fee-hint'),
+          method = document.getElementById('pay-method'), ref = document.getElementById('pay-ref');
+    const inr = n => '₹' + Number(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    function loadFees() {
+      const mine = fees.filter(f => String(f.student_id) === st.value);
+      fee.innerHTML = mine.length ? mine.map(f => `<option value="${f.id}" data-bal="${f.balance}" data-pend="${f.pending_amt}">${f.title} — ${inr(f.balance)} due</option>`).join('')
+                                  : `<option value="">${st.value ? 'No dues for this student' : 'Choose a student first'}</option>`;
+      syncAmount();
+    }
+    function syncAmount() {
+      const o = fee.selectedOptions[0];
+      if (!o || !o.dataset.bal) { amt.value = ''; hint.textContent = ''; return; }
+      amt.value = o.dataset.bal; amt.max = o.dataset.bal;
+      hint.textContent = Number(o.dataset.pend) > 0 ? `${inr(o.dataset.pend)} of this is waiting for online verification.` : '';
+    }
+    function syncRef() { ref.required = method.value !== 'Cash'; ref.placeholder = method.value === 'Cash' ? 'Not needed for cash' : 'Required'; }
+    st.addEventListener('change', loadFees); fee.addEventListener('change', syncAmount); method.addEventListener('change', syncRef);
+    loadFees(); syncRef();
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,5 @@
+<div class="tabs">
+  <a href="{{ url_for('admin.payments') }}" class="{{ 'on' if request.endpoint == 'admin.payments' }}">{{ icon('rupee', size=15) }} Payments &amp; receipts</a>
+  <a href="{{ url_for('admin.fees') }}" class="{{ 'on' if request.endpoint == 'admin.fees' }}">{{ icon('wallet', size=15) }} Fee assignment &amp; dues</a>
+  <a href="{{ url_for('admin.invoices') }}">{{ icon('file', size=15) }} Invoices</a>
+</div>

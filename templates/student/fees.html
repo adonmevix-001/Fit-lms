@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import badge, empty, stat %}
+{% set page_title = "Fees" %}
+{% block page_sub %}Paid and pending fees, and your receipts{% endblock %}
+{% block content %}
+{% set pending = fees|rejectattr('status', 'equalto', 'Paid')|list %}
+{% set paid = fees|selectattr('paid', 'gt', 0)|list %}
+<div class="grid cols-3 mb">
+  {{ stat('Total fees', total|inr0, fees|length ~ ' fee items', 'wallet', 'navy') }}
+  {{ stat('Paid', paid|sum(attribute='paid')|inr0, receipts|length ~ ' receipts', 'check', 'green') }}
+  {{ stat('Pending', balance|inr0, (pending|selectattr('status','equalto','Overdue')|list|length) ~ ' overdue', 'clock', 'orange' if balance else 'green') }}
+</div>
+
+<div class="tabs">
+  <a href="?tab=pending" class="{{ 'on' if tab == 'pending' }}">{{ icon('clock', size=15) }} Pending <span class="n">{{ pending|length }}</span></a>
+  <a href="?tab=paid" class="{{ 'on' if tab == 'paid' }}">{{ icon('check', size=15) }} Paid <span class="n">{{ paid|length }}</span></a>
+  <a href="?tab=receipts" class="{{ 'on' if tab == 'receipts' }}">{{ icon('receipt', size=15) }} Receipts <span class="n">{{ receipts|length }}</span></a>
+</div>
+
+{% if tab == 'receipts' %}
+<div class="card">
+  {% if receipts %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Receipt no.</th><th>Date</th><th>For</th><th>Method</th><th class="num">Amount</th><th></th></tr></thead>
+    <tbody>
+    {% for r in receipts %}
+      <tr>
+        <td class="mono">{{ r.receipt_no }}</td><td class="nowrap">{{ r.paid_on|d }}</td><td>{{ r.fee_title or 'General payment' }}</td>
+        <td>{{ r.method }}</td><td class="num"><b>{{ r.amount|inr }}</b></td>
+        <td class="right"><a class="btn btn-outline btn-sm" href="{{ url_for('documents.receipt', payment_id=r.id) }}" target="_blank">{{ icon('download', size=14) }} Receipt</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}{{ empty('No receipts yet', 'Receipts appear once a payment is verified.', 'receipt') }}{% endif %}
+</div>
+
+{% elif tab == 'paid' %}
+<div class="card">
+  {% if paid %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Fee</th><th>Due date</th><th class="num">Amount</th><th class="num">Paid</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for f in paid %}
+      <tr><td class="cell-title">{{ f.title }}</td><td class="nowrap">{{ f.due_date|d }}</td><td class="num">{{ f.amount|inr }}</td><td class="num">{{ f.paid|inr }}</td><td>{{ badge(f.status) }}</td></tr>
+    {% endfor %}
+    </tbody>
+    <tfoot><tr><td colspan="3">Total paid</td><td class="num">{{ paid|sum(attribute='paid')|inr }}</td><td></td></tr></tfoot>
+  </table></div>
+  {% else %}{{ empty('No payments yet', '', 'wallet') }}{% endif %}
+</div>
+
+{% else %}
+<div class="card">
+  {% if pending %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Fee</th><th>Due date</th><th class="num">Amount</th><th class="num">Paid</th><th class="num">Balance</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for f in pending %}
+      <tr>
+        <td><div class="cell-title">{{ f.title }}</div>{% if f.pending_amt %}<div class="cell-sub">{{ f.pending_amt|inr }} awaiting verification</div>{% endif %}</td>
+        <td class="nowrap">{{ f.due_date|d }}</td><td class="num">{{ f.amount|inr }}</td><td class="num">{{ f.paid|inr }}</td>
+        <td class="num"><b>{{ f.balance|inr }}</b></td><td>{{ badge(f.status) }}</td>
+        <td class="right">{% if f.balance - f.pending_amt > 0 %}<a class="btn btn-primary btn-sm" href="{{ url_for('student.payments', fee=f.id) }}">Pay</a>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+    <tfoot><tr><td colspan="4">Total pending</td><td class="num">{{ balance|inr }}</td><td colspan="2"></td></tr></tfoot>
+  </table></div>
+  {% else %}{{ empty('No pending fees', 'Everything is paid. Thank you!', 'check') }}{% endif %}
+</div>
+{% endif %}
+{% endblock %}

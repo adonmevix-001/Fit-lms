@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import stat, empty, badge, pct_bar %}
+{% from "partials/media.html" import media_count %}
+{% set page_title = "Dashboard" %}
+{% block page_sub %}{{ g.student.program or 'Student' }} · {{ g.student.class_name }}{% endblock %}
+{% block content %}
+<div class="hero mb">
+  <h2>Hello, {{ g.user.full_name.split()[0] }} 👋</h2>
+  <p>Roll no. {{ g.student.roll_no }} · {{ g.student.class_name }}{% if topics %} · {{ topics|length }} topic{{ 's' if topics|length != 1 }} covered in class today{% endif %}</p>
+  <img class="hero-logo" src="{{ static_url('img/logo.jpg') }}" alt="">
+</div>
+
+<div class="grid cols-4 mb">
+  {{ stat('Attendance', (attendance ~ '%') if attendance is not none else '–', 'Across all subjects', 'calendar', 'green' if (attendance or 0) >= 75 else 'red') }}
+  {{ stat('Fees due', due_total|inr0, ('Paid so far ' ~ (paid_total|inr0)), 'wallet', 'orange' if due_total else 'green') }}
+  {{ stat('Assignments due', upcoming|length, 'Not yet submitted', 'clipboard', 'blue') }}
+  {{ stat('Certificates', cert_count, 'Ready to download', 'award', 'violet') }}
+</div>
+
+{% if next_fee %}
+<div class="card card-pad mb row between">
+  <div class="row" style="gap:14px">
+    <div class="ic-box ic-orange">{{ icon('rupee', size=20) }}</div>
+    <div>
+      <div class="cell-title">{{ next_fee.title }} — {{ next_fee.balance|inr }} {{ 'was' if next_fee.status == 'Overdue' else 'is' }} due on {{ next_fee.due_date|d }}</div>
+      <div class="small muted">{% if next_fee.pending_amt %}{{ next_fee.pending_amt|inr }} is waiting for verification by the office.{% else %}Pay online and upload the transaction ID, or pay at the office.{% endif %}</div>
+    </div>
+  </div>
+  <a class="btn btn-primary" href="{{ url_for('student.payments', fee=next_fee.id) }}">{{ icon('card', size=16) }} Pay now</a>
+</div>
+{% endif %}
+
+<div class="grid cols-2">
+  <div class="card">
+    <div class="card-head"><div><h2>Today's topics</h2><p>What was taught in your class today</p></div><a class="btn btn-ghost btn-sm" href="{{ url_for('student.today') }}">View all</a></div>
+    {% if topics %}
+    <div class="list">
+      {% for t in topics %}
+      <div class="list-item">
+        <span class="dot"></span>
+        <div class="grow">
+          <div class="row between"><span class="cell-title">{{ t.topic }}</span><span class="tag">{{ t.subject }}</span></div>
+          <div class="small muted">{{ t.teacher or 'Trainer' }}{% if t.homework %} · Homework: {{ t.homework }}{% endif %} {{ media_count(media.get(t.id, [])) }}</div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}{{ empty('Nothing logged yet today', 'Your trainers add topics after each class.', 'bulb') }}{% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-head"><div><h2>Upcoming assignments</h2><p>Due soon and not yet submitted</p></div><a class="btn btn-ghost btn-sm" href="{{ url_for('student.assignments') }}">View all</a></div>
+    {% if upcoming %}
+    <div class="list">
+      {% for a in upcoming %}
+      <div class="list-item">
+        <div class="grow">
+          <div class="cell-title">{{ a.title }}</div>
+          <div class="small muted">{{ a.subject }} · {{ a.max_marks }} marks</div>
+        </div>
+        <div class="right"><div class="small muted">Due</div><b class="nowrap">{{ a.due_date|d }}</b></div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}{{ empty("You're all caught up", 'No pending assignments right now.', 'check') }}{% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-head"><div><h2>Attendance by subject</h2><p>75% is the minimum required</p></div><a class="btn btn-ghost btn-sm" href="{{ url_for('student.attendance') }}">Details</a></div>
+    <div class="card-body stack" style="gap:14px">
+      {% for s in by_subject %}
+      <div>
+        <div class="row between small"><span class="cell-title">{{ s.name }}</span><b>{{ s.pct if s.pct is not none else '–' }}{{ '%' if s.pct is not none }}</b></div>
+        {{ pct_bar(s.pct) }}
+      </div>
+      {% else %}<p class="muted">No subjects yet.</p>{% endfor %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><div><h2>Results</h2><p>Published exam results</p></div><a class="btn btn-ghost btn-sm" href="{{ url_for('student.results') }}">Details</a></div>
+    {% if exams %}
+    <div class="list">
+      {% for e in exams|reverse %}
+      <div class="list-item">
+        <div class="grow"><div class="cell-title">{{ e.exam }}</div><div class="small muted">{{ e.marks|round(1) }} / {{ e.max|round(0)|int }} marks · {{ e['items']|length }} subjects</div></div>
+        <div class="right"><b style="font-size:18px;color:var(--ink)">{{ e.pct }}%</b><div><span class="tag tag-navy">Grade {{ e.pct|grade }}</span></div></div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}{{ empty('No results yet', 'Results appear here once the office publishes them.', 'chart') }}{% endif %}
+  </div>
+</div>
+{% endblock %}

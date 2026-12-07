@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import empty %}
+{% set page_title = "Certificates" %}
+{% block page_sub %}Download or print the certificates issued to you{% endblock %}
+{% block content %}
+{% if certs %}
+<div class="grid cols-3">
+  {% for c in certs %}
+  <div class="cert-tile">
+    <div class="row between"><img src="{{ static_url('img/logo.jpg') }}" alt="" style="width:40px;border-radius:10px"><span class="no">{{ c.cert_no }}</span></div>
+    <h3 style="margin-top:16px">{{ c.title }}</h3>
+    <p style="color:#c2cdf0;margin:4px 0 0">{{ c.course }}{% if c.grade %} · Grade {{ c.grade }}{% endif %}</p>
+    <p class="small" style="color:#93a3d4">Issued {{ c.issue_date|d }}{% if c.issuer %} by {{ c.issuer }}{% endif %}</p>
+    <a class="btn btn-primary btn-sm mt" target="_blank" href="{{ url_for('documents.certificate', cert_id=c.id) }}">{{ icon('download', size=14) }} View &amp; download</a>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card">{{ empty('No certificates yet', 'Certificates issued by your trainers will appear here.', 'award') }}</div>
+{% endif %}
+{% endblock %}

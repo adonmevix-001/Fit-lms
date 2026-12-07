@@ -1,0 +1,28 @@
+# Render Blueprint — New → Blueprint → pick this repository.
+# A persistent disk keeps the database and uploads between deploys (needs a paid instance type).
+services:
+  - type: web
+    name: fit-portal
+    runtime: python
+    plan: starter
+    region: singapore
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn -c gunicorn.conf.py wsgi:app
+    healthCheckPath: /healthz
+    disk:
+      name: fit-data
+      mountPath: /var/data
+      sizeGB: 5
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: FIT_ENV
+        value: production
+      - key: FIT_DATA_DIR
+        value: /var/data
+      - key: FIT_SECRET_KEY
+        generateValue: true
+      - key: FIT_ADMIN_PASSWORD
+        sync: false
+      - key: FIT_BASE_URL
+        sync: false

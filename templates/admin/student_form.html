@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% set page_title = ('Edit ' ~ st.full_name) if st else 'Add student' %}
+{% block page_sub %}{{ 'Update details or reset the password' if st else 'Creates the student record and their portal login' }}{% endblock %}
+{% block content %}
+{% set v = request.form if request.method == 'POST' else (st or {}) %}
+<a class="btn btn-ghost btn-sm mb" href="{{ url_for('admin.students') }}">{{ icon('back', size=14) }} Students</a>
+<form method="post" class="grid cols-3">
+  {{ csrf_field() }}
+  <div class="card span-2">
+    <div class="card-head"><h2>Student details</h2></div>
+    <div class="card-body form-grid">
+      <div class="field"><label>Roll number</label><input type="text" name="roll_no" value="{{ v.roll_no or '' }}" required placeholder="e.g. FIT26007"></div>
+      <div class="field"><label>Full name</label><input type="text" name="full_name" value="{{ v.full_name or '' }}" required></div>
+      <div class="field"><label>Class / batch</label><input type="text" name="class_name" list="classes" value="{{ v.class_name or '' }}" required>
+        <datalist id="classes">{% for c in classes %}<option value="{{ c }}">{% endfor %}</datalist></div>
+      <div class="field"><label>Program</label><input type="text" name="program" value="{{ v.program or 'STEAM Robotics & AI Program' }}"></div>
+      <div class="field"><label>Email</label><input type="email" name="email" value="{{ v.email or '' }}"></div>
+      <div class="field"><label>Phone</label><input type="tel" name="phone" value="{{ v.phone or '' }}"></div>
+      <div class="field"><label>Guardian name</label><input type="text" name="guardian_name" value="{{ v.guardian_name or '' }}"></div>
+      <div class="field"><label>Guardian phone</label><input type="tel" name="guardian_phone" value="{{ v.guardian_phone or '' }}"></div>
+      <div class="field"><label>Admission date</label><input type="date" name="admission_date" value="{{ v.admission_date or today.isoformat() }}"></div>
+      <div class="field full"><label>Address</label><input type="text" name="address" value="{{ v.address or '' }}"></div>
+    </div>
+  </div>
+  <div class="stack" style="align-self:start">
+    <div class="card">
+      <div class="card-head"><div><h2>Portal login</h2><p>Students sign in with this on the Student tab</p></div></div>
+      <div class="card-body stack" style="gap:12px">
+        <div class="field"><label>Username</label><input type="text" name="username" value="{{ v.username or '' }}" placeholder="Defaults to the roll number"></div>
+        <div class="field"><label>{{ 'New password' if st else 'Password' }}</label><input type="password" name="password" autocomplete="new-password" {{ ('required minlength=' ~ min_password) if not st }} placeholder="{{ 'Leave blank to keep the current one' if st else 'At least ' ~ min_password ~ ' characters' }}"></div>
+        {% if st %}
+        <div class="field"><label>Access</label>
+          <div class="seg">
+            <input type="radio" id="ac1" name="is_active" value="1" {{ 'checked' if st.is_active }}><label class="p" for="ac1">Active</label>
+            <input type="radio" id="ac0" name="is_active" value="0" {{ 'checked' if not st.is_active }}><label class="a" for="ac0">Disabled</label>
+          </div></div>
+        {% endif %}
+      </div>
+    </div>
+    <button class="btn btn-primary btn-block" type="submit" style="height:44px">{{ icon('check', size=16) }} {{ 'Save changes' if st else 'Add student' }}</button>
+  </div>
+</form>
+{% endblock %}

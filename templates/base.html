@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ page_title|default('Portal') }}{% endblock %} · FIT Portal</title>
+  <link rel="icon" href="{{ static_url('img/favicon.png') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ static_url('css/style.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+{% if g.user %}
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <a class="brand" href="{{ url_for('index') }}">
+      <img src="{{ static_url('img/logo.jpg') }}" alt="FIT logo">
+      <div><b>FIT Portal</b><span>{{ role_label }} workspace</span></div>
+    </a>
+    <div class="nav-label">Menu</div>
+    <nav class="nav">
+      {% for endpoint, label, ic, also in nav %}
+        {% set active = request.endpoint == endpoint or request.endpoint in also %}
+        <a href="{{ url_for(endpoint) }}" class="{{ 'active' if active }}">
+          {{ icon(ic) }}<span>{{ label }}</span>
+          {% if nav_counts.get(endpoint) %}<span class="count">{{ nav_counts[endpoint] }}</span>{% endif %}
+        </a>
+      {% endfor %}
+    </nav>
+    <div class="nav-label">Account</div>
+    <nav class="nav">
+      <a href="{{ url_for('auth.change_password') }}" class="{{ 'active' if request.endpoint == 'auth.change_password' }}">{{ icon('key') }}<span>Change password</span></a>
+    </nav>
+    <div class="side-foot">
+      <div>{{ institute.name }}</div>
+      <div><a href="{{ institute.website_url }}" target="_blank" rel="noopener">{{ institute.website }}</a></div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <button class="menu-btn" type="button" aria-label="Open menu" onclick="document.body.classList.toggle('nav-open')">{{ icon('menu', size=22) }}</button>
+      <div class="title">
+        <h1>{% block page_title %}{{ page_title|default('') }}{% endblock %}</h1>
+        <p>{% block page_sub %}{% endblock %}</p>
+      </div>
+      <div class="spacer"></div>
+      <span class="date-chip">{{ today.strftime('%A, %d %B %Y') }}</span>
+      <div class="user-chip">
+        <div class="avatar">{{ (g.user.full_name.split()|map('first')|join(''))[:2]|upper }}</div>
+        <div class="who"><b>{{ g.user.full_name }}</b><span>{% if g.student %}{{ g.student.roll_no }} · {{ g.student.class_name }}{% elif g.employee %}{{ g.employee.designation }}{% else %}{{ role_label }}{% endif %}</span></div>
+      </div>
+      <form method="post" action="{{ url_for('auth.logout') }}" class="inline">
+        {{ csrf_field() }}
+        <button class="btn btn-outline btn-sm" type="submit" title="Sign out">{{ icon('logout', size=15) }}<span class="hide-sm">Sign out</span></button>
+      </form>
+    </header>
+
+    <main class="content">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="flashes">
+          {% for cat, msg in messages %}
+          <div class="flash flash-{{ cat }}">{{ icon('check' if cat == 'success' else 'alert', size=17) }}<span>{{ msg }}</span><button type="button" onclick="this.parentElement.remove()" aria-label="Dismiss">{{ icon('x', size=15) }}</button></div>
+          {% endfor %}
+        </div>
+        {% endif %}
+      {% endwith %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% else %}
+  {% block public %}{% endblock %}
+{% endif %}
+<script src="{{ static_url('js/app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import empty %}
+{% from "partials/assignment.html" import assignment_card %}
+{% set page_title = "Assignments" %}
+{% block page_sub %}Submit work and see your marks{% endblock %}
+{% block content %}
+{% set open_ = assignments|selectattr('state', 'in', ['Pending', 'Overdue'])|list %}
+{% set done = assignments|selectattr('state', 'in', ['Submitted', 'Graded'])|list %}
+<div class="grid cols-4 mb">
+  {% for label, n, tone, ic in [('To do', assignments|selectattr('state','equalto','Pending')|list|length, 'blue', 'clipboard'),
+                                ('Overdue', assignments|selectattr('state','equalto','Overdue')|list|length, 'red', 'alert'),
+                                ('Submitted', assignments|selectattr('state','equalto','Submitted')|list|length, 'violet', 'upload'),
+                                ('Graded', assignments|selectattr('state','equalto','Graded')|list|length, 'green', 'check')] %}
+  <div class="card stat"><div class="ic ic-{{ tone }}">{{ icon(ic, size=20) }}</div><div><div class="label">{{ label }}</div><div class="value">{{ n }}</div></div></div>
+  {% endfor %}
+</div>
+
+<div class="card mb">
+  <div class="card-head"><div><h2>Open</h2><p>Pending and overdue work</p></div></div>
+  {% if open_ %}<div class="list">{% for a in open_|sort(attribute='due_date') %}{{ assignment_card(a) }}{% endfor %}</div>
+  {% else %}{{ empty("Nothing to submit", "You've submitted everything.", 'check') }}{% endif %}
+</div>
+
+<div class="card">
+  <div class="card-head"><div><h2>Submitted</h2><p>Awaiting marks or already graded</p></div></div>
+  {% if done %}<div class="list">{% for a in done %}{{ assignment_card(a) }}{% endfor %}</div>
+  {% else %}{{ empty('No submissions yet', '', 'inbox') }}{% endif %}
+</div>
+{% endblock %}

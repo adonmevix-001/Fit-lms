@@ -1,0 +1,18 @@
+# /etc/systemd/system/fit-portal.service  — keeps the portal running and restarts it after reboots.
+[Unit]
+Description=FIT Portal (gunicorn)
+After=network.target
+
+[Service]
+User=fit
+Group=fit
+WorkingDirectory=/srv/fit_portal
+EnvironmentFile=/srv/fit_portal/.env
+Environment=FIT_ENV=production
+Environment=BIND=127.0.0.1:8000
+ExecStart=/srv/fit_portal/venv/bin/gunicorn -c gunicorn.conf.py wsgi:app
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

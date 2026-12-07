@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import empty %}
+{% set page_title = "Results" %}
+{% block page_sub %}Published exam results{% endblock %}
+{% block content %}
+{% if exams %}
+<div class="grid cols-4 mb">
+  {% for e in exams %}
+  <div class="card stat">
+    <div class="ic ic-{{ 'green' if e.pct >= 75 else ('blue' if e.pct >= 50 else 'red') }}">{{ icon('chart', size=20) }}</div>
+    <div><div class="label">{{ e.exam }}</div><div class="value">{{ e.pct }}%</div><div class="sub">Grade {{ e.pct|grade }} · {{ e.marks|round(1) }}/{{ e.max|round|int }}</div></div>
+  </div>
+  {% endfor %}
+</div>
+
+{% for e in exams|reverse %}
+<div class="card mb">
+  <div class="card-head">
+    <div><h2>{{ e.exam }}</h2><p>{{ e['items']|length }} subjects</p></div>
+    <button class="btn btn-outline btn-sm" onclick="window.print()">{{ icon('printer', size=14) }} Print</button>
+  </div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Subject</th><th class="num">Marks</th><th class="num">Out of</th><th class="num">%</th><th>Grade</th><th>Remarks</th></tr></thead>
+      <tbody>
+        {% for r in e['items'] %}
+        {% set p = (r.marks * 100 / r.max_marks)|round(1) %}
+        <tr>
+          <td><div class="cell-title">{{ r.subject }}</div><div class="cell-sub">{{ r.code }}</div></td>
+          <td class="num">{{ r.marks|round(1) }}</td><td class="num">{{ r.max_marks|round|int }}</td><td class="num">{{ p }}</td>
+          <td><span class="tag {{ 'tag-navy' if p >= 50 else '' }}" {% if p < 40 %}style="background:var(--red-50);color:var(--red)"{% endif %}>{{ p|grade }}</span></td>
+          <td class="small muted">{{ r.remarks or '' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      <tfoot><tr><td>Total</td><td class="num">{{ e.marks|round(1) }}</td><td class="num">{{ e.max|round|int }}</td><td class="num">{{ e.pct }}</td><td>{{ e.pct|grade }}</td><td></td></tr></tfoot>
+    </table>
+  </div>
+</div>
+{% endfor %}
+<p class="small muted">Grades: A+ 90+, A 80+, B+ 70+, B 60+, C 50+, D 40+, F below 40.</p>
+{% else %}
+<div class="card">{{ empty('No results published yet', 'You will see your marks here once the office publishes them.', 'chart') }}</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import badge, empty %}
+{% from "partials/assignment.html" import assignment_card %}
+{% from "partials/media.html" import gallery %}
+{% set page_title = sub.name %}
+{% block page_sub %}{{ sub.code }} · {{ sub.teacher or 'Trainer to be assigned' }}{% endblock %}
+{% block content %}
+<a class="btn btn-ghost btn-sm mb" href="{{ url_for('student.subjects') }}">{{ icon('back', size=14) }} All subjects</a>
+
+<div class="tabs">
+  <a href="?tab=syllabus" class="{{ 'on' if tab == 'syllabus' }}">{{ icon('book', size=15) }} Syllabus <span class="n">{{ units|length }}</span></a>
+  <a href="?tab=assignments" class="{{ 'on' if tab == 'assignments' }}">{{ icon('clipboard', size=15) }} Assignments <span class="n">{{ assignments|length }}</span></a>
+  <a href="?tab=topics" class="{{ 'on' if tab == 'topics' }}">{{ icon('bulb', size=15) }} Recent classes</a>
+</div>
+
+{% if tab == 'assignments' %}
+  <div class="card">
+    {% if assignments %}<div class="list">{% for a in assignments %}{{ assignment_card(a, False) }}{% endfor %}</div>
+    {% else %}{{ empty('No assignments yet', 'Your trainer will post assignments here.', 'clipboard') }}{% endif %}
+  </div>
+{% elif tab == 'topics' %}
+  <div class="card card-body">
+    {% if topics %}
+    <div class="timeline">
+      {% for t in topics %}
+      <div class="t-item">
+        <div class="small muted">{{ t.date|d('%A, %d %b %Y') }}</div>
+        <div class="cell-title">{{ t.topic }}</div>
+        {% if t.details %}<div class="small">{{ t.details }}</div>{% endif %}
+        {% if t.homework %}<div class="small" style="margin-top:4px"><span class="tag">Homework</span> {{ t.homework }}</div>{% endif %}
+        {{ gallery(media.get(t.id, [])) }}
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}{{ empty('No classes logged yet', '', 'bulb') }}{% endif %}
+  </div>
+{% else %}
+  <div class="card">
+    {% if units %}
+      {% for u in units %}
+      <div class="unit {{ 'done' if u.status == 'Completed' }}">
+        <div class="no">{{ u.unit_no }}</div>
+        <div><div class="cell-title">{{ u.title }}</div><div class="small muted">{{ u.topics }}</div></div>
+        <div>{{ badge(u.status) }}</div>
+      </div>
+      {% endfor %}
+    {% else %}{{ empty('Syllabus not added yet', '', 'book') }}{% endif %}
+  </div>
+{% endif %}
+{% endblock %}

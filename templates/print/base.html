@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} · {{ institute.name }}</title>
+  <link rel="icon" href="{{ static_url('img/favicon.png') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Great+Vibes&display=swap" rel="stylesheet">
+  <style>
+    :root { --navy: #0b1534; --navy-2: #1c2d63; --blue: #1f5bff; --orange: #f4902a; --ink: #0e1630; --muted: #6f7893; --line: #e3e7f0; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #e9edf5; font-family: "Plus Jakarta Sans", system-ui, Arial, sans-serif; color: var(--ink); font-size: 13.5px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .toolbar { position: sticky; top: 0; z-index: 5; display: flex; gap: 10px; justify-content: center; align-items: center; padding: 12px; background: var(--navy); }
+    .toolbar span { color: #b9c4e4; font-size: 13px; margin-right: auto; padding-left: 8px; }
+    .toolbar button, .toolbar a { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 16px; border-radius: 10px; border: 0; font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; }
+    .toolbar .primary { background: var(--blue); color: #fff; }
+    .toolbar .ghost { background: rgba(255,255,255,.1); color: #fff; }
+    .sheet { background: #fff; margin: 28px auto; box-shadow: 0 10px 40px rgba(14,22,48,.12); position: relative; overflow: hidden; }
+    table { border-collapse: collapse; width: 100%; }
+    .muted { color: var(--muted); }
+    @media print {
+      body { background: #fff; }
+      .toolbar { display: none; }
+      .sheet { margin: 0; box-shadow: none; }
+    }
+    {% block style %}{% endblock %}
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <span>{% block bar_label %}{% endblock %}</span>
+    <a class="ghost" href="javascript:history.length > 1 ? history.back() : window.close()">← Back</a>
+    <button class="primary" onclick="window.print()">⎙ Print / Save as PDF</button>
+  </div>
+  {% block body %}{% endblock %}
+</body>
+</html>

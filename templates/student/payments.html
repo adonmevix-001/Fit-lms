@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import badge, empty %}
+{% set page_title = "Payments" %}
+{% block page_sub %}Report a fee payment and track its verification{% endblock %}
+{% block content %}
+<div class="grid cols-3">
+  <div class="card" style="align-self:start">
+    <div class="card-head"><div><h2>Report a payment</h2><p>Paid by UPI, bank transfer or cheque? Enter the details here</p></div></div>
+    {% if payable %}
+    <form method="post" class="card-body stack" style="gap:14px">
+      {{ csrf_field() }}
+      <div class="field">
+        <label for="fee_id">Fee</label>
+        <select id="fee_id" name="fee_id" required>
+          {% for f in payable %}
+          <option value="{{ f.id }}" data-max="{{ '%.2f'|format(f.balance - f.pending_amt) }}" {{ 'selected' if selected == f.id }}>{{ f.title }} — {{ (f.balance - f.pending_amt)|inr }} due</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field"><label for="amount">Amount (₹)</label><input type="number" id="amount" name="amount" step="0.01" min="1" required></div>
+      <div class="field"><label for="method">Payment method</label>
+        <select id="method" name="method" required>{% for m in methods %}<option>{{ m }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="reference">Transaction / UTR / cheque no.</label><input type="text" id="reference" name="reference" required placeholder="e.g. 4321 8765 0987"></div>
+      <div class="field"><label for="paid_on">Paid on</label><input type="date" id="paid_on" name="paid_on" value="{{ today.isoformat() }}" max="{{ today.isoformat() }}"></div>
+      <div class="field"><label for="note">Note <span class="muted">(optional)</span></label><input type="text" id="note" name="note" placeholder="e.g. Paid via PhonePe"></div>
+      <button class="btn btn-primary" type="submit">{{ icon('upload', size=16) }} Submit for verification</button>
+      <p class="small muted" style="margin:0">The accounts office checks the transaction and then issues your receipt. Cash payments are recorded at the office directly.</p>
+    </form>
+    {% else %}
+      {{ empty('Nothing to pay', 'All fees are paid or waiting for verification.', 'check') }}
+    {% endif %}
+  </div>
+
+  <div class="card span-2" style="align-self:start">
+    <div class="card-head"><div><h2>Payment history</h2><p>Every payment you or the office recorded</p></div><a class="btn btn-ghost btn-sm" href="{{ url_for('student.fees', tab='receipts') }}">Receipts</a></div>
+    {% if history %}
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Date</th><th>For</th><th>Method</th><th class="num">Amount</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      {% for p in history %}
+        <tr>
+          <td class="nowrap">{{ p.paid_on|d }}</td>
+          <td><div class="cell-title">{{ p.fee_title or 'General payment' }}</div><div class="cell-sub mono">{{ p.reference or '—' }}</div></td>
+          <td class="nowrap">{{ p.method }}</td>
+          <td class="num"><b>{{ p.amount|inr }}</b></td>
+          <td>{{ badge(p.status) }}{% if p.status == 'Rejected' and p.note %}<div class="cell-sub">{{ p.note }}</div>{% endif %}</td>
+          <td class="right">{% if p.status == 'Verified' %}<a class="btn btn-outline btn-sm" target="_blank" href="{{ url_for('documents.receipt', payment_id=p.id) }}">{{ icon('receipt', size=14) }} Receipt</a>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}{{ empty('No payments yet', '', 'card') }}{% endif %}
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  (function () {
+    const sel = document.getElementById('fee_id'), amt = document.getElementById('amount');
+    if (!sel) return;
+    const sync = () => { const m = sel.selectedOptions[0].dataset.max; amt.max = m; amt.value = m; };
+    sel.addEventListener('change', sync); sync();
+  })();
+</script>
+{% endblock %}

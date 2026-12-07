@@ -1,0 +1,11 @@
+.git
+.env
+venv
+__pycache__
+*.pyc
+*.zip
+instance/*.db*
+instance/.secret_key
+uploads/*
+!uploads/.gitkeep
+backups

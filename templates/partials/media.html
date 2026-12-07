@@ -1,0 +1,44 @@
+{# Photo/video gallery for a class teaching entry. Photos open in a lightbox; videos play inline. #}
+{% macro gallery(items, can_delete=False) -%}
+{% if items %}
+<div class="gallery">
+  {% for m in items %}
+  {% set src = url_for('documents.media', media_id=m.id) %}
+  <figure class="g-item {{ m.kind }}">
+    {% if m.kind == 'photo' %}
+      <button type="button" class="g-photo" data-lightbox="{{ src }}" data-caption="{{ m.original_name or '' }}" title="View photo">
+        <img src="{{ src }}" loading="lazy" alt="{{ m.original_name or 'Class photo' }}">
+      </button>
+    {% else %}
+      <video src="{{ src }}#t=0.1" controls preload="metadata" playsinline></video>
+    {% endif %}
+    {% if can_delete %}
+      <form method="post" action="{{ url_for('staff.media_delete', media_id=m.id) }}" class="g-del" onsubmit="return confirm('Remove this {{ m.kind }}?')">
+        {{ csrf_field() }}<button type="submit" title="Remove" aria-label="Remove {{ m.kind }}">{{ icon('x', size=13) }}</button>
+      </form>
+    {% endif %}
+  </figure>
+  {% endfor %}
+</div>
+{% endif %}
+{%- endmacro %}
+
+{% macro media_count(items) -%}
+{% set photos = items|selectattr('kind', 'equalto', 'photo')|list|length %}
+{% set videos = items|selectattr('kind', 'equalto', 'video')|list|length %}
+{% if photos %}<span class="media-count">{{ icon('image', size=13) }} {{ photos }}</span>{% endif %}
+{% if videos %}<span class="media-count">{{ icon('video', size=13) }} {{ videos }}</span>{% endif %}
+{%- endmacro %}
+
+{# File picker with live preview; pair with data-upload-progress on the form #}
+{% macro picker(accept, input_id='media-input', compact=False) -%}
+<div class="picker">
+  <label class="dropzone {{ 'compact' if compact }}" for="{{ input_id }}">
+    {{ icon('upload', size=18) }}
+    <span><b>{{ 'Add photos or videos' }}</b>
+    {% if not compact %}<span class="hint">Up to {{ config.MEDIA_PER_UPLOAD }} files · photos up to {{ config.PHOTO_MAX_MB }} MB · videos up to {{ config.VIDEO_MAX_MB }} MB</span>{% endif %}</span>
+  </label>
+  <input type="file" id="{{ input_id }}" name="media" multiple accept="{{ accept }},image/*,video/*" class="file-hidden" data-picker>
+  <div class="picked"></div>
+</div>
+{%- endmacro %}

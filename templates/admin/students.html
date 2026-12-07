@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import badge, empty %}
+{% set page_title = "Students" %}
+{% block page_sub %}Student records and portal logins{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-head">
+    <form class="filters" method="get">
+      <div class="field" style="min-width:220px"><label>Search</label><input type="search" name="q" value="{{ filters.q }}" placeholder="Name or roll no."></div>
+      <div class="field"><label>Class</label><select name="class" onchange="this.form.submit()"><option value="">All classes</option>{% for c in classes %}<option {{ 'selected' if filters['class'] == c }}>{{ c }}</option>{% endfor %}</select></div>
+      <button class="btn btn-dark" style="height:36px">Filter</button>
+    </form>
+    <a class="btn btn-primary" href="{{ url_for('admin.student_form') }}">{{ icon('plus', size=16) }} Add student</a>
+  </div>
+  {% if students %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Student</th><th>Class</th><th>Guardian</th><th>Admitted</th><th class="num">Fees due</th><th>Login</th><th></th></tr></thead>
+    <tbody>
+    {% for st in students %}
+      <tr>
+        <td><div class="cell-title">{{ st.full_name }}</div><div class="cell-sub mono">{{ st.roll_no }}</div></td>
+        <td><span class="tag tag-navy">{{ st.class_name }}</span><div class="cell-sub">{{ st.program or '' }}</div></td>
+        <td><div>{{ st.guardian_name or '—' }}</div><div class="cell-sub">{{ st.guardian_phone or '' }}</div></td>
+        <td class="nowrap">{{ st.admission_date|d }}</td>
+        <td class="num">{% set due = balances.get(st.id, 0) %}<b style="color: {{ 'var(--red)' if due else 'var(--green)' }}">{{ due|inr0 }}</b></td>
+        <td>{{ badge('Active' if st.is_active else 'Inactive') }}<div class="cell-sub mono">{{ st.username }}</div></td>
+        <td class="right nowrap">
+          <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.payments', student=st.id) }}#record">Collect fee</a>
+          <a class="btn btn-ghost btn-sm icon-btn" href="{{ url_for('admin.student_form', student_id=st.id) }}" title="Edit">{{ icon('edit', size=15) }}</a>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}{{ empty('No students found', 'Add a student or clear the filters.', 'cap') }}{% endif %}
+</div>
+{% endblock %}

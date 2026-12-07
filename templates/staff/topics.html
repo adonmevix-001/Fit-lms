@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import empty, confirm_post %}
+{% from "partials/media.html" import gallery, picker, media_count %}
+{% set page_title = "Today's Teaching" %}
+{% block page_sub %}Log what you taught, with photos and videos — students see it under Today's Topics{% endblock %}
+{% block content %}
+<div class="grid cols-3">
+  <div class="card" style="align-self:start">
+    <div class="card-head"><div><h2>Add class teaching</h2><p>One entry per class session</p></div></div>
+    {% if subjects %}
+    <form method="post" enctype="multipart/form-data" class="card-body stack" style="gap:13px" data-upload-progress>
+      {{ csrf_field() }}
+      <div class="field"><label>Subject</label>
+        <select name="subject_id" id="subject_id" required>
+          {% for s in subjects %}<option value="{{ s.id }}">{{ s.name }} · {{ s.class_name }}</option>{% endfor %}
+        </select></div>
+      <div class="field"><label>Date</label><input type="date" name="date" value="{{ today.isoformat() }}" max="{{ today.isoformat() }}"></div>
+      <div class="field"><label>Topic taught</label><input type="text" name="topic" required placeholder="e.g. Ultrasonic sensor and distance measurement"></div>
+      <div class="field"><label>What happened in class</label><textarea name="details" rows="3" placeholder="Activities, demos, key points"></textarea></div>
+      <div class="field"><label>Homework <span class="muted">(optional)</span></label><input type="text" name="homework" placeholder="e.g. Draw the circuit diagram"></div>
+      <div class="field"><label>Syllabus unit <span class="muted">(optional)</span></label>
+        <select name="unit_id" id="unit_id"><option value="">—</option>
+          {% for u in units %}<option value="{{ u.id }}" data-subject="{{ u.subject_id }}">Unit {{ u.unit_no }}: {{ u.title }}</option>{% endfor %}
+        </select>
+        <span class="hint">An upcoming unit is moved to “In Progress”.</span></div>
+      <div class="field"><label>Photos &amp; videos <span class="muted">(optional)</span></label>{{ picker(accept) }}</div>
+      <div class="upload-progress hidden"><div class="progress"><span></span></div><span class="small muted">Uploading…</span></div>
+      <button class="btn btn-primary" type="submit">{{ icon('plus', size=16) }} Publish to students</button>
+    </form>
+    {% else %}{{ empty('No subjects assigned', '', 'layers') }}{% endif %}
+  </div>
+
+  <div class="card span-2" style="align-self:start">
+    <div class="card-head"><div><h2>Teaching log</h2><p>Your last 30 entries</p></div></div>
+    {% if logs %}
+    <div class="list">
+      {% set ns = namespace(last='') %}
+      {% for t in logs %}
+        {% if t.date != ns.last %}
+          <div style="padding:10px 20px 4px;background:#fafbfe;border-bottom:1px solid var(--line-2)" class="small muted"><b>{{ 'Today' if t.date == today.isoformat() else t.date|d('%A, %d %b %Y') }}</b></div>
+          {% set ns.last = t.date %}
+        {% endif %}
+        {% set items = media.get(t.id, []) %}
+        <div class="list-item" id="topic-{{ t.id }}">
+          <span class="dot"></span>
+          <div class="grow">
+            <div class="row" style="gap:8px"><span class="cell-title">{{ t.topic }}</span><span class="tag">{{ t.subject }}</span><span class="tag tag-navy">{{ t.class_name }}</span>{{ media_count(items) }}</div>
+            {% if t.details %}<div class="small">{{ t.details }}</div>{% endif %}
+            {% if t.homework %}<div class="small muted">Homework: {{ t.homework }}</div>{% endif %}
+            {{ gallery(items, can_delete=True) }}
+            <details class="drop" style="margin-top:8px">
+              <summary><span class="btn btn-ghost btn-sm">{{ icon('image', size=14) }} Add photos / videos</span></summary>
+              <form method="post" enctype="multipart/form-data" action="{{ url_for('staff.topic_media_add', topic_id=t.id) }}" class="panel stack" style="gap:10px" data-upload-progress>
+                {{ csrf_field() }}
+                {{ picker(accept, 'media-' ~ t.id, compact=True) }}
+                <div class="upload-progress hidden"><div class="progress"><span></span></div><span class="small muted">Uploading…</span></div>
+                <div><button class="btn btn-primary btn-sm" type="submit">{{ icon('upload', size=14) }} Upload</button></div>
+              </form>
+            </details>
+          </div>
+          {{ confirm_post(url_for('staff.topic_delete', topic_id=t.id), '', 'Remove this entry and its photos/videos?', 'btn btn-ghost btn-sm icon-btn') }}
+        </div>
+      {% endfor %}
+    </div>
+    {% else %}{{ empty('Nothing logged yet', '', 'bulb') }}{% endif %}
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  (function () {
+    const s = document.getElementById('subject_id'), u = document.getElementById('unit_id');
+    if (!s || !u) return;
+    function sync() {
+      [...u.options].forEach(o => { if (o.value) o.hidden = o.dataset.subject !== s.value; });
+      if (u.selectedOptions[0] && u.selectedOptions[0].hidden) u.value = '';
+    }
+    s.addEventListener('change', sync); sync();
+  })();
+</script>
+{% endblock %}

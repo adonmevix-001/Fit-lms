@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import empty, confirm_post %}
+{% set page_title = "Certificates" %}
+{% block page_sub %}Generate certificates for students — they can download them from their portal{% endblock %}
+{% block content %}
+<div class="grid cols-3">
+  <div class="card" style="align-self:start">
+    <div class="card-head"><div><h2>Generate certificate</h2><p>A numbered, verifiable certificate</p></div></div>
+    {% if students %}
+    <form method="post" class="card-body stack" style="gap:13px">
+      {{ csrf_field() }}
+      <div class="field"><label>Student</label>
+        <select name="student_id" required>
+          <option value="">Choose a student</option>
+          {% for st in students %}<option value="{{ st.id }}">{{ st.full_name }} · {{ st.roll_no }} · {{ st.class_name }}</option>{% endfor %}
+        </select></div>
+      <div class="field"><label>Certificate type</label>
+        <select name="title">{% for t in titles %}<option>{{ t }}</option>{% endfor %}</select></div>
+      <div class="field"><label>Course / program</label>
+        <input type="text" name="course" list="courses" required placeholder="e.g. Robotics Fundamentals">
+        <datalist id="courses">{% for c in courses %}<option value="{{ c }}">{% endfor %}<option value="STEAM Robotics & AI Program"></datalist></div>
+      <div class="form-grid">
+        <div class="field"><label>Grade <span class="muted">(optional)</span></label><input type="text" name="grade" maxlength="4" placeholder="A+"></div>
+        <div class="field"><label>Issue date</label><input type="date" name="issue_date" value="{{ today.isoformat() }}"></div>
+      </div>
+      <div class="field"><label>Citation <span class="muted">(optional)</span></label>
+        <textarea name="description" rows="3" placeholder="for winning first place in the inter-school line-follower challenge"></textarea>
+        <span class="hint">Leave blank to use “for successfully completing the [course] program at {{ institute.name }}”.</span></div>
+      <button class="btn btn-primary" type="submit">{{ icon('award', size=16) }} Generate certificate</button>
+    </form>
+    {% else %}{{ empty('No students yet', '', 'users') }}{% endif %}
+  </div>
+
+  <div class="card span-2" style="align-self:start">
+    <div class="card-head"><div><h2>Issued certificates</h2><p>{{ certs|length }} in total</p></div></div>
+    {% if certs %}
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Certificate</th><th>Student</th><th>Issued</th><th></th></tr></thead>
+      <tbody>
+      {% for c in certs %}
+        <tr>
+          <td><div class="cell-title">{{ c.title }}</div><div class="cell-sub">{{ c.course }}{% if c.grade %} · Grade {{ c.grade }}{% endif %} · <span class="mono">{{ c.cert_no }}</span></div></td>
+          <td><div class="cell-title">{{ c.full_name }}</div><div class="cell-sub">{{ c.roll_no }} · {{ c.class_name }}</div></td>
+          <td class="nowrap">{{ c.issue_date|d }}<div class="cell-sub">{{ c.issuer or '—' }}</div></td>
+          <td class="right nowrap">
+            <a class="btn btn-outline btn-sm" target="_blank" href="{{ url_for('documents.certificate', cert_id=c.id) }}">{{ icon('printer', size=14) }} View</a>
+            {% if c.issued_by == g.employee.id %}{{ confirm_post(url_for('staff.certificate_delete', cert_id=c.id), '', 'Revoke certificate ' ~ c.cert_no ~ '? It will no longer verify.', 'btn btn-danger btn-sm icon-btn') }}{% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}{{ empty('No certificates yet', 'Generated certificates will be listed here.', 'award') }}{% endif %}
+  </div>
+</div>
+{% endblock %}

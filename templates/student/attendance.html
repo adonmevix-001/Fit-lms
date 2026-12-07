@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import badge, pct_bar, empty %}
+{% set page_title = "Attendance" %}
+{% block page_sub %}Your class attendance, subject by subject{% endblock %}
+{% block content %}
+<div class="grid cols-3 mb">
+  <div class="card card-pad" style="display:flex;flex-direction:column;justify-content:center;gap:16px">
+    {% set p = overall or 0 %}
+    <div class="ring" style="--p: {{ p }}; --c: {{ 'var(--green)' if p >= 75 else 'var(--red)' }}"><div><b>{{ overall if overall is not none else '–' }}{{ '%' if overall is not none }}</b><span>overall</span></div></div>
+    <div>
+      <h3>Overall attendance</h3>
+      <p class="small muted" style="margin-top:4px">{% if overall is none %}No classes marked yet.{% elif overall >= 75 %}You're above the 75% requirement. Keep it up.{% else %}You're below 75%. Attend upcoming classes to catch up.{% endif %}</p>
+      <p class="small muted">Late counts as attended.</p>
+    </div>
+  </div>
+  <div class="card span-2">
+    <div class="card-head"><h2>By subject</h2></div>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Subject</th><th class="num">Classes</th><th class="num">Present</th><th class="num">Late</th><th class="num">Absent</th><th style="width:28%">Attendance</th></tr></thead>
+        <tbody>
+        {% for s in by_subject %}
+          <tr>
+            <td><div class="cell-title">{{ s.name }}</div><div class="cell-sub">{{ s.code }}</div></td>
+            <td class="num">{{ s.total }}</td><td class="num">{{ s.present or 0 }}</td><td class="num">{{ s.late or 0 }}</td><td class="num">{{ s.absent or 0 }}</td>
+            <td><div class="row" style="flex-wrap:nowrap"><div style="flex:1">{{ pct_bar(s.pct) }}</div><b class="small" style="width:46px;text-align:right">{{ s.pct if s.pct is not none else '–' }}{{ '%' if s.pct is not none }}</b></div></td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="grid cols-2">
+  <div class="card">
+    <div class="card-head">
+      <a class="btn btn-ghost btn-sm" href="?month={{ prev_m }}">{{ icon('back', size=14) }}</a>
+      <h2>{{ first.strftime('%B %Y') }}</h2>
+      <a class="btn btn-ghost btn-sm" href="?month={{ next_m }}" style="transform:scaleX(-1)">{{ icon('back', size=14) }}</a>
+    </div>
+    <div class="card-body">
+      <table class="cal">
+        <thead><tr>{% for d in ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'] %}<th>{{ d }}</th>{% endfor %}</tr></thead>
+        <tbody>
+        {% for week in weeks %}<tr>
+          {% for d in week %}
+            {% set iso = d.isoformat() %}
+            <td class="{{ 'out' if d.month != first.month }} {{ days.get(iso, '') if d.month == first.month }} {{ 'today' if d == today }}" title="{{ days.get(iso, 'No class') }}">{{ d.day }}</td>
+          {% endfor %}
+        </tr>{% endfor %}
+        </tbody>
+      </table>
+      <div class="legend mt">
+        <span><i style="background:var(--green-50);border:1px solid var(--green)"></i>Present</span>
+        <span><i style="background:var(--amber-50);border:1px solid var(--amber)"></i>Late in at least one class</span>
+        <span><i style="background:var(--red-50);border:1px solid var(--red)"></i>Absent in at least one class</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><div><h2>Records this month</h2><p>{{ records|length }} entries</p></div></div>
+    {% if records %}
+    <div class="table-wrap" style="max-height:430px;overflow-y:auto">
+      <table class="table">
+        <thead><tr><th>Date</th><th>Subject</th><th>Status</th></tr></thead>
+        <tbody>
+        {% for r in records %}<tr><td class="nowrap">{{ r.date|d('%a, %d %b') }}</td><td>{{ r.subject }}</td><td>{{ badge(r.status) }}</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}{{ empty('No attendance this month', 'Pick another month with the arrows.', 'calendar') }}{% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,98 @@
+{% extends "print/base.html" %}
+{% block title %}Invoice {{ inv.invoice_no }}{% endblock %}
+{% block bar_label %}Invoice {{ inv.invoice_no }} · {{ inv.status }}{% endblock %}
+{% block style %}
+  @page { size: A4; margin: 0; }
+  .sheet { width: 210mm; min-height: 297mm; padding: 0; display: flex; flex-direction: column; }
+  .band { background: linear-gradient(120deg, var(--navy), var(--navy-2)); color: #fff; padding: 12mm 14mm 10mm; display: flex; align-items: center; gap: 16px; position: relative; overflow: hidden; }
+  .band::after { content: ""; position: absolute; right: -30mm; top: -30mm; width: 80mm; height: 80mm; border-radius: 50%; background: radial-gradient(circle, rgba(244,144,42,.3), transparent 70%); }
+  .band img { width: 64px; height: 64px; border-radius: 16px; }
+  .band h1 { margin: 0; font-size: 20px; letter-spacing: .02em; }
+  .band .addr { font-size: 10.5px; color: #b9c4e4; line-height: 1.5; max-width: 105mm; }
+  .band .doc { margin-left: auto; text-align: right; position: relative; z-index: 1; }
+  .band .doc .t { font-size: 24px; font-weight: 800; letter-spacing: .12em; }
+  .band .doc .n { font-size: 12px; color: #b9c4e4; }
+  .body { padding: 10mm 14mm; flex: 1; }
+  .parties { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; margin-bottom: 18px; }
+  .box span.k { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: .1em; color: var(--blue); font-weight: 700; margin-bottom: 4px; }
+  .box b { font-size: 15px; }
+  .box div { font-size: 12px; color: #3b4560; line-height: 1.5; }
+  .dates { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .dates div { background: #f4f7ff; border-radius: 8px; padding: 8px 10px; }
+  .dates span { display: block; font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+  .items th { text-align: left; font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); padding: 9px 10px; border-bottom: 2px solid var(--navy); }
+  .items td { padding: 11px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .items .r { text-align: right; white-space: nowrap; }
+  .sum { display: flex; justify-content: space-between; gap: 20px; margin-top: 14px; }
+  .sum table { width: 80mm; }
+  .sum td { padding: 6px 10px; }
+  .sum .r { text-align: right; }
+  .sum .grand td { font-size: 16px; font-weight: 800; background: var(--navy); color: #fff; }
+  .notes { font-size: 11.5px; color: #3b4560; max-width: 95mm; }
+  .notes b { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: .1em; color: var(--blue); margin-bottom: 4px; }
+  .foot { padding: 0 14mm 12mm; display: flex; justify-content: space-between; align-items: flex-end; font-size: 11px; color: var(--muted); }
+  .sign { text-align: center; }
+  .sign .line { width: 170px; border-top: 1px solid #98a1b8; margin-bottom: 4px; }
+  .watermark { position: absolute; left: 50%; top: 55%; transform: translate(-50%, -50%) rotate(-18deg); font-size: 90px; font-weight: 800; letter-spacing: .15em; opacity: .07; pointer-events: none; }
+{% endblock %}
+{% block body %}
+<div class="sheet">
+  {% if inv.status != 'Unpaid' %}<div class="watermark" style="color: {{ '#12a150' if inv.status == 'Paid' else '#d63b3b' }}">{{ inv.status|upper }}</div>{% endif %}
+  <div class="band">
+    <img src="{{ static_url('img/logo.jpg') }}" alt="">
+    <div>
+      <h1>{{ institute.name|upper }}</h1>
+      <div class="addr">{{ institute.address }}<br>{{ institute.phone }} · {{ institute.email }}{% if institute.gstin %}<br>GSTIN: {{ institute.gstin }}{% endif %}</div>
+    </div>
+    <div class="doc"><div class="t">{{ 'TAX INVOICE' if inv.tax_percent else 'INVOICE' }}</div><div class="n">{{ inv.invoice_no }}</div></div>
+  </div>
+
+  <div class="body">
+    <div class="parties">
+      <div class="box">
+        <span class="k">Bill to</span>
+        <b>{{ inv.bill_to_name }}</b>
+        {% if inv.bill_to_address %}<div>{{ inv.bill_to_address }}</div>{% endif %}
+        {% if inv.bill_to_email %}<div>{{ inv.bill_to_email }}</div>{% endif %}
+        {% if inv.bill_to_gstin %}<div>GSTIN: {{ inv.bill_to_gstin }}</div>{% endif %}
+      </div>
+      <div class="dates">
+        <div><span>Invoice date</span><b>{{ inv.issue_date|d }}</b></div>
+        <div><span>Due date</span><b>{{ inv.due_date|d }}</b></div>
+        <div><span>Status</span><b>{{ inv.status }}</b></div>
+        <div><span>Amount due</span><b>{{ (0 if inv.status != 'Unpaid' else total)|inr }}</b></div>
+      </div>
+    </div>
+
+    <table class="items">
+      <thead><tr><th style="width:6%">#</th><th>Description</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead>
+      <tbody>
+      {% for it in items %}
+        <tr><td>{{ loop.index }}</td><td>{{ it.description }}</td><td class="r">{{ '%g'|format(it.qty) }}</td><td class="r">{{ it.rate|inr }}</td><td class="r">{{ (it.qty * it.rate)|inr }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+
+    <div class="sum">
+      <div class="notes">
+        {% if inv.notes %}<b>Notes &amp; terms</b>{{ inv.notes }}{% endif %}
+        <div style="margin-top:12px"><b>Amount in words</b>{{ total|words }}</div>
+      </div>
+      <table>
+        <tr><td>Subtotal</td><td class="r">{{ subtotal|inr }}</td></tr>
+        {% if discount %}<tr><td>Discount</td><td class="r">− {{ discount|inr }}</td></tr>{% endif %}
+        {% if inv.tax_percent %}
+          <tr><td>Taxable value</td><td class="r">{{ taxable|inr }}</td></tr>
+          <tr><td>GST @ {{ '%g'|format(inv.tax_percent) }}%</td><td class="r">{{ tax|inr }}</td></tr>
+        {% endif %}
+        <tr class="grand"><td>Total</td><td class="r">{{ total|inr }}</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="foot">
+    <div>Thank you for partnering with {{ institute.name }}.<br>{{ institute.website }}</div>
+    <div class="sign"><div class="line"></div>For {{ institute.name }}<br>Authorised signatory</div>
+  </div>
+</div>
+{% endblock %}

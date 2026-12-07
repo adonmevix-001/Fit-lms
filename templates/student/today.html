@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import empty %}
+{% from "partials/media.html" import gallery, media_count %}
+{% set page_title = "Today's Topics" %}
+{% block page_sub %}What your trainers taught, class by class{% endblock %}
+{% block content %}
+<div class="grid cols-3">
+  <div class="span-2 stack">
+    <div class="card card-pad row between">
+      <a class="btn btn-outline btn-sm" href="?date={{ prev_day }}">{{ icon('back', size=14) }} Previous day</a>
+      <div style="text-align:center">
+        <h2>{{ 'Today' if day == today else day.strftime('%A') }}</h2>
+        <div class="small muted">{{ day.strftime('%d %B %Y') }}</div>
+      </div>
+      {% if day < today %}<a class="btn btn-outline btn-sm" href="?date={{ next_day }}">Next day <span style="display:inline-flex;transform:scaleX(-1)">{{ icon('back', size=14) }}</span></a>{% else %}<span style="width:110px"></span>{% endif %}
+    </div>
+
+    {% if topics %}
+      {% for t in topics %}
+      <div class="card card-pad">
+        <div class="row between" style="align-items:flex-start">
+          <div class="row" style="gap:12px;align-items:flex-start">
+            <div class="ic-box ic-blue">{{ icon('bulb', size=20) }}</div>
+            <div>
+              <div class="small muted">{{ t.subject }} · {{ t.teacher or 'Trainer' }}</div>
+              <h3 style="font-size:17px">{{ t.topic }}</h3>
+            </div>
+          </div>
+          <div class="row" style="gap:6px">{{ media_count(media.get(t.id, [])) }}<span class="tag tag-navy">{{ t.code }}</span></div>
+        </div>
+        {% if t.details %}<p style="margin:12px 0 0">{{ t.details }}</p>{% endif %}
+        {{ gallery(media.get(t.id, [])) }}
+        {% if t.homework %}<div class="panel small"><b>Homework:</b> {{ t.homework }}</div>{% endif %}
+      </div>
+      {% endfor %}
+    {% else %}
+      <div class="card">{{ empty('No topics logged for this day', 'Topics appear here after your trainers update them.', 'bulb') }}</div>
+    {% endif %}
+  </div>
+
+  <div class="card" style="align-self:start">
+    <div class="card-head"><div><h2>Recent days</h2><p>Jump to a day</p></div></div>
+    <div class="list">
+      {% for r in recent %}
+      <a class="list-item" href="?date={{ r.date }}" style="color:inherit;{{ 'background:var(--blue-50)' if r.date == day.isoformat() }}">
+        <div class="grow"><div class="cell-title">{{ r.date|d('%a, %d %b') }}</div></div>
+        <span class="tag">{{ r.n }} topic{{ 's' if r.n != 1 }}</span>
+      </a>
+      {% else %}<div class="card-body muted small">Nothing logged yet.</div>{% endfor %}
+    </div>
+    <div class="card-foot"><form class="row" method="get"><input type="date" name="date" value="{{ day.isoformat() }}" max="{{ today.isoformat() }}" style="height:34px;flex:1"><button class="btn btn-outline btn-sm">Go</button></form></div>
+  </div>
+</div>
+{% endblock %}

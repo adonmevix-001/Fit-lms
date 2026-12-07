@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import empty %}
+{% set page_title = "Subjects" %}
+{% block page_sub %}{{ g.student.class_name }} · open a subject for its syllabus and assignments{% endblock %}
+{% block content %}
+{% if subjects %}
+<div class="grid cols-3">
+  {% for s in subjects %}
+  {% set p = ((s.done * 100 / s.units)|round|int) if s.units else 0 %}
+  <a class="card subject-card" href="{{ url_for('student.subject_detail', subject_id=s.id) }}">
+    <div class="top">
+      <div class="mark">{{ s.code[:3] }}</div>
+      <span class="tag tag-navy">{{ s.code }}</span>
+    </div>
+    <div>
+      <h3>{{ s.name }}</h3>
+      <div class="small muted">{{ s.teacher or 'Trainer to be assigned' }}</div>
+    </div>
+    {% if s.description %}<p class="small" style="margin:0">{{ s.description }}</p>{% endif %}
+    <div>
+      <div class="row between small"><span class="muted">Syllabus covered</span><b>{{ p }}%</b></div>
+      <div class="progress green"><span style="width: {{ p }}%"></span></div>
+    </div>
+    <div class="meta"><span>{{ icon('book', size=14) }} {{ s.units }} units</span><span>{{ icon('clipboard', size=14) }} {{ s.assignments }} assignments</span></div>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card">{{ empty('No subjects yet', 'Subjects for your class will appear here.', 'book') }}</div>
+{% endif %}
+{% endblock %}

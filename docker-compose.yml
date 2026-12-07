@@ -1,0 +1,37 @@
+# One-command deployment on a VPS with automatic HTTPS (Let's Encrypt via Caddy).
+#   1. Point your domain's DNS A record at the server.
+#   2. cp .env.example .env  and fill in DOMAIN, FIT_SECRET_KEY, FIT_ADMIN_PASSWORD.
+#   3. docker compose up -d --build
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      FIT_ENV: production
+      FIT_DATA_DIR: /data
+      FIT_BASE_URL: https://${DOMAIN}
+    volumes:
+      - fit-data:/data
+    expose:
+      - "8000"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env, for example portal.futureinnovation.in}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  fit-data:
+  caddy-data:
+  caddy-config:

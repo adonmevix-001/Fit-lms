@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Certificate verification · {{ institute.name }}</title>
+  <link rel="icon" href="{{ static_url('img/favicon.png') }}">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ static_url('css/style.css') }}">
+</head>
+<body>
+  <div class="login-form" style="min-height:100vh">
+    <div class="login-card" style="max-width:480px">
+      <div class="card" style="text-align:center">
+        <img src="{{ static_url('img/logo.jpg') }}" alt="" style="width:72px;border-radius:18px">
+        <h1 style="margin-top:12px">Certificate verification</h1>
+        <p class="muted">{{ institute.name }}</p>
+        {% if c %}
+          <div class="flash flash-success" style="justify-content:center;margin:16px 0">{{ icon('check', size=18) }} This certificate is genuine.</div>
+          <table class="table" style="text-align:left">
+            <tr><td class="muted">Certificate no.</td><td class="mono">{{ c.cert_no }}</td></tr>
+            <tr><td class="muted">Awarded to</td><td><b>{{ c.full_name }}</b> ({{ c.roll_no }})</td></tr>
+            <tr><td class="muted">Certificate</td><td>{{ c.title }}</td></tr>
+            <tr><td class="muted">Course</td><td>{{ c.course }}{% if c.grade %} · Grade {{ c.grade }}{% endif %}</td></tr>
+            <tr><td class="muted">Issued on</td><td>{{ c.issue_date|d }}</td></tr>
+          </table>
+        {% else %}
+          <div class="flash flash-error" style="justify-content:center;margin:16px 0">{{ icon('alert', size=18) }} No certificate found with number {{ cert_no }}.</div>
+          <p class="small muted">Check the number printed at the bottom of the certificate, or contact <a href="mailto:{{ institute.email }}">{{ institute.email }}</a>.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,40 @@
+{% macro badge(status) -%}
+{%- set s = status or '' -%}
+{%- if s in ['Paid', 'Verified', 'Present', 'Completed', 'Graded', 'Active', 'Published'] -%}{% set c = 'b-success' %}
+{%- elif s in ['Pending', 'Late', 'In Progress', 'Partly Paid', 'On Leave', 'Half Day', 'Unpaid'] -%}{% set c = 'b-warn' %}
+{%- elif s in ['Overdue', 'Absent', 'Rejected', 'Cancelled', 'Inactive', 'Not marked', 'Failed'] -%}{% set c = 'b-danger' %}
+{%- elif s in ['Submitted', 'Leave', 'Started'] -%}{% set c = 'b-info' %}
+{%- else -%}{% set c = 'b-neutral' %}{%- endif -%}
+<span class="badge {{ c }}">{{ s }}</span>
+{%- endmacro %}
+
+{% macro stat(label, value, sub='', ic='trend', tone='blue') -%}
+<div class="card stat">
+  <div class="ic ic-{{ tone }}">{{ icon(ic, size=20) }}</div>
+  <div>
+    <div class="label">{{ label }}</div>
+    <div class="value">{{ value }}</div>
+    {% if sub %}<div class="sub">{{ sub }}</div>{% endif %}
+  </div>
+</div>
+{%- endmacro %}
+
+{% macro empty(title, text='', ic='inbox') -%}
+<div class="empty">
+  <div class="ic">{{ icon(ic, size=22) }}</div>
+  <b>{{ title }}</b>
+  {% if text %}<div class="small">{{ text }}</div>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro pct_bar(pct) -%}
+{%- set p = pct or 0 -%}
+<div class="progress {{ 'green' if p >= 85 else ('amber' if p >= 75 else 'red') }}"><span style="width: {{ p }}%"></span></div>
+{%- endmacro %}
+
+{% macro confirm_post(action, label, message, cls='btn btn-danger btn-sm', ic='trash') -%}
+<form class="inline" method="post" action="{{ action }}" onsubmit="return confirm({{ message|tojson|forceescape }})">
+  {{ csrf_field() }}
+  <button class="{{ cls }}" type="submit">{{ icon(ic, size=14) }}{% if label %} {{ label }}{% endif %}</button>
+</form>
+{%- endmacro %}

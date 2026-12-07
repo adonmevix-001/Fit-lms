@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% set page_title = title %}
+{% block content %}
+<div class="error-page">
+  <div>
+    <div class="code">{{ code }}</div>
+    <h2>{{ title }}</h2>
+    <p class="muted">{{ message }}</p>
+    <a class="btn btn-primary mt" href="{{ url_for('index') }}">{{ icon('home', size=16) }} Go to dashboard</a>
+  </div>
+</div>
+{% endblock %}
+{% block public %}
+<div class="error-page" style="min-height:100vh">
+  <div>
+    <img src="{{ static_url('img/logo.jpg') }}" alt="" style="width:72px;border-radius:18px;margin-bottom:14px">
+    <div class="code">{{ code }}</div>
+    <h2>{{ title }}</h2>
+    <p class="muted">{{ message }}</p>
+    <a class="btn btn-primary mt" href="{{ url_for('auth.login') }}">Go to sign in</a>
+  </div>
+</div>
+{% endblock %}

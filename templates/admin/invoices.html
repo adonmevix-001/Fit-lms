@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import stat, badge, empty %}
+{% set page_title = "Invoices" %}
+{% block page_sub %}Create and track invoices for schools, partners and students{% endblock %}
+{% block content %}
+<div class="row between mb">
+  <div class="tabs" style="margin:0;border:0">
+    {% for s in ['', 'Unpaid', 'Paid', 'Cancelled'] %}<a href="{{ url_for('admin.invoices', status=s) if s else url_for('admin.invoices') }}" class="{{ 'on' if status == s }}">{{ s or 'All' }}</a>{% endfor %}
+  </div>
+  <a class="btn btn-primary" href="{{ url_for('admin.invoice_new') }}">{{ icon('plus', size=16) }} New invoice</a>
+</div>
+<div class="grid cols-3 mb">
+  {{ stat('Unpaid', summary.unpaid|inr0, 'Awaiting payment', 'clock', 'orange') }}
+  {{ stat('Overdue', summary.overdue|inr0, 'Past due date', 'alert', 'red') }}
+  {{ stat('Paid', summary.paid|inr0, 'Settled invoices', 'check', 'green') }}
+</div>
+<div class="card">
+  {% if invoices %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Invoice</th><th>Billed to</th><th>Issued</th><th>Due</th><th class="num">Total</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for i in invoices %}
+      {% set overdue = i.status == 'Unpaid' and i.due_date and i.due_date < today.isoformat() %}
+      <tr>
+        <td><a class="cell-title mono" href="{{ url_for('admin.invoice_view', invoice_id=i.id) }}">{{ i.invoice_no }}</a></td>
+        <td><div class="cell-title">{{ i.bill_to_name }}</div><div class="cell-sub">{{ i.bill_to_email or '' }}</div></td>
+        <td class="nowrap">{{ i.issue_date|d }}</td>
+        <td class="nowrap">{{ i.due_date|d }}{% if overdue %}<div class="cell-sub" style="color:var(--red)">Overdue</div>{% endif %}</td>
+        <td class="num"><b>{{ i.total|inr }}</b></td>
+        <td>{{ badge('Overdue' if overdue else i.status) }}</td>
+        <td class="right nowrap">
+          <a class="btn btn-ghost btn-sm icon-btn" href="{{ url_for('admin.invoice_view', invoice_id=i.id) }}" title="Open">{{ icon('eye', size=15) }}</a>
+          <a class="btn btn-ghost btn-sm icon-btn" target="_blank" href="{{ url_for('documents.invoice', invoice_id=i.id) }}" title="Print">{{ icon('printer', size=15) }}</a>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}{{ empty('No invoices', 'Create your first invoice.', 'file') }}{% endif %}
+</div>
+{% endblock %}

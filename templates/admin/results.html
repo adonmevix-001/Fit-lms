@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import badge, empty %}
+{% set page_title = "Results" %}
+{% block page_sub %}Enter marks, review class result sheets and publish to students{% endblock %}
+{% block content %}
+<form class="card card-pad mb filters" method="get">
+  <div class="field"><label>Class</label><select name="class" onchange="this.form.subject.value='';this.form.submit()">{% for c in classes %}<option {{ 'selected' if c == cls }}>{{ c }}</option>{% endfor %}</select></div>
+  <div class="field" style="min-width:180px"><label>Exam</label>
+    <input type="text" name="exam" list="exams" value="{{ exam }}" placeholder="Choose or type an exam" required>
+    <datalist id="exams">{% for e in exams %}<option value="{{ e }}">{% endfor %}</datalist></div>
+  <div class="field" style="min-width:220px"><label>Subject</label>
+    <select name="subject"><option value="">Whole class result sheet</option>{% for s in subjects %}<option value="{{ s.id }}" {{ 'selected' if s.id == subject_id }}>{{ s.name }}</option>{% endfor %}</select></div>
+  <button class="btn btn-dark" style="height:36px" type="submit">Open</button>
+</form>
+
+{% if entry is not none %}
+  {% set first = (entry|selectattr('res')|first) %}
+  <form class="card" method="post" action="{{ url_for('admin.results_save') }}">
+    {{ csrf_field() }}
+    <input type="hidden" name="subject_id" value="{{ sub.id }}"><input type="hidden" name="exam" value="{{ exam }}">
+    <div class="card-head">
+      <div><h2>{{ sub.name }} · {{ exam }}</h2><p>{{ cls }} · enter marks for each student; leave blank to skip</p></div>
+      <div class="field" style="flex-direction:row;align-items:center;gap:8px"><label style="white-space:nowrap">Out of</label>
+        <input type="number" name="max_marks" id="maxm" value="{{ '%g'|format(first.res.max_marks) if first else (25 if 'Unit' in exam else 100) }}" min="1" step="0.5" style="width:90px;height:34px"></div>
+    </div>
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Roll no.</th><th>Student</th><th style="width:140px">Marks</th><th style="width:90px">%</th><th>Grade</th><th>Remarks</th></tr></thead>
+      <tbody>
+      {% for row in entry %}
+        <tr>
+          <td class="mono">{{ row.st.roll_no }}</td>
+          <td class="cell-title">{{ row.st.full_name }}</td>
+          <td><input type="number" class="mk" name="m{{ row.st.id }}" step="0.5" min="0" value="{{ '%g'|format(row.res.marks) if row.res else '' }}" style="height:34px"></td>
+          <td class="pct muted"></td><td class="grd"></td>
+          <td><input type="text" name="r{{ row.st.id }}" value="{{ row.res.remarks if row.res and row.res.remarks else '' }}" style="height:34px" placeholder="Optional"></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    <div class="card-foot row between">
+      <span class="small muted">Saved marks stay hidden from students until you publish {{ exam }} for {{ cls }}.</span>
+      <button class="btn btn-primary" type="submit">{{ icon('check', size=16) }} Save marks</button>
+    </div>
+  </form>
+
+{% elif sheet is not none %}
+  <div class="card">
+    <div class="card-head">
+      <div><h2>{{ exam }} · {{ cls }}</h2><p>{{ sheet.count }} marks entered · {{ 'Published to students' if sheet.published else 'Not visible to students yet' }}</p></div>
+      <div class="row">
+        <button class="btn btn-outline btn-sm" type="button" onclick="window.print()">{{ icon('printer', size=14) }} Print</button>
+        {% if sheet.count %}
+        <form method="post" action="{{ url_for('admin.results_publish') }}" class="inline">
+          {{ csrf_field() }}<input type="hidden" name="class_name" value="{{ cls }}"><input type="hidden" name="exam" value="{{ exam }}">
+          <input type="hidden" name="publish" value="{{ '0' if sheet.published else '1' }}">
+          <button class="btn btn-sm {{ 'btn-outline' if sheet.published else 'btn-success' }}">{{ icon('eye', size=14) }} {{ 'Unpublish' if sheet.published else 'Publish to students' }}</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    {% if sheet.count %}
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Rank</th><th>Student</th>{% for s in subjects %}<th class="num" title="{{ s.name }}"><a href="?class={{ cls|urlencode }}&exam={{ exam|urlencode }}&subject={{ s.id }}">{{ s.code }}</a></th>{% endfor %}<th class="num">Total</th><th class="num">%</th><th>Grade</th></tr></thead>
+      <tbody>
+      {% for r in sheet.rows|rejectattr('pct', 'none')|sort(attribute='pct', reverse=true) %}
+        <tr>
+          <td><b>{{ r.rank }}</b></td>
+          <td><div class="cell-title">{{ r.st.full_name }}</div><div class="cell-sub mono">{{ r.st.roll_no }}</div></td>
+          {% for c in r.cells %}<td class="num">{% if c %}{{ '%g'|format(c.marks) }}<span class="cell-sub">/{{ '%g'|format(c.max_marks) }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>{% endfor %}
+          <td class="num"><b>{{ '%g'|format(r.got) }}</b><span class="cell-sub">/{{ '%g'|format(r.max) }}</span></td>
+          <td class="num"><b>{{ r.pct }}</b></td>
+          <td><span class="tag tag-navy">{{ r.grade }}</span></td>
+        </tr>
+      {% endfor %}
+      {% for r in sheet.rows if r.pct is none %}
+        <tr><td>—</td><td><div class="cell-title">{{ r.st.full_name }}</div><div class="cell-sub mono">{{ r.st.roll_no }}</div></td><td colspan="{{ subjects|length + 3 }}" class="muted small">No marks entered</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}{{ empty('No marks for ' ~ exam ~ ' yet', 'Choose a subject above to start entering marks.', 'chart') }}{% endif %}
+  </div>
+
+{% else %}
+  <div class="card">
+    <div class="card-head"><div><h2>Exams on record</h2><p>Pick a class and exam above to enter or review marks</p></div></div>
+    {% if overview %}
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Class</th><th>Exam</th><th class="num">Entries</th><th class="num">Class average</th><th>Visibility</th><th></th></tr></thead>
+      <tbody>
+      {% for o in overview %}
+        <tr>
+          <td><span class="tag tag-navy">{{ o.class_name }}</span></td><td class="cell-title">{{ o.exam }}</td>
+          <td class="num">{{ o.n }}</td><td class="num">{{ o.avg_pct }}%</td>
+          <td>{{ badge('Published' if o.published else 'Hidden') }}</td>
+          <td class="right"><a class="btn btn-outline btn-sm" href="?class={{ o.class_name|urlencode }}&exam={{ o.exam|urlencode }}">Open sheet</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}{{ empty('No results yet', '', 'chart') }}{% endif %}
+  </div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+  (function () {
+    const maxm = document.getElementById('maxm');
+    if (!maxm) return;
+    const grade = p => p >= 90 ? 'A+' : p >= 80 ? 'A' : p >= 70 ? 'B+' : p >= 60 ? 'B' : p >= 50 ? 'C' : p >= 40 ? 'D' : 'F';
+    function sync() {
+      const mx = parseFloat(maxm.value) || 0;
+      document.querySelectorAll('input.mk').forEach(i => {
+        const tr = i.closest('tr'), v = parseFloat(i.value);
+        i.max = mx;
+        const bad = !isNaN(v) && (v < 0 || v > mx);
+        i.style.borderColor = bad ? 'var(--red)' : '';
+        tr.querySelector('.pct').textContent = isNaN(v) || !mx ? '' : (v * 100 / mx).toFixed(1);
+        tr.querySelector('.grd').textContent = isNaN(v) || !mx ? '' : grade(v * 100 / mx);
+      });
+    }
+    document.addEventListener('input', sync); sync();
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% from "partials/ui.html" import badge %}
+{% macro assignment_card(a, show_subject=True) -%}
+<div class="list-item" style="display:block">
+  <div class="row between" style="align-items:flex-start">
+    <div style="min-width:0;flex:1">
+      <div class="row" style="gap:8px">
+        <span class="cell-title">{{ a.title }}</span>
+        {{ badge(a.state) }}
+        {% if show_subject %}<span class="tag">{{ a.subject }}</span>{% endif %}
+      </div>
+      {% if a.description %}<p class="small" style="margin:6px 0 0">{{ a.description }}</p>{% endif %}
+    </div>
+    <div class="right nowrap">
+      <div class="small muted">Due {{ a.due_date|d }}</div>
+      <div class="small muted">{{ a.max_marks }} marks</div>
+    </div>
+  </div>
+
+  {% if a.state == 'Graded' %}
+    <div class="panel row between">
+      <div><span class="label">Your score</span><div style="font-size:20px;font-weight:750;color:var(--ink)">{{ '%g'|format(a.marks) }} / {{ a.max_marks }}</div></div>
+      {% if a.feedback %}<div style="flex:1;min-width:200px"><span class="label">Trainer's feedback</span><div class="small">{{ a.feedback }}</div></div>{% endif %}
+      {% if a.file_name %}<a class="btn btn-outline btn-sm" href="{{ url_for('documents.upload', name=a.file_name) }}">{{ icon('download', size=14) }} Your file</a>{% endif %}
+    </div>
+  {% else %}
+    <details class="drop">
+      <summary class="mt" style="margin-top:10px">
+        <span class="btn btn-sm {{ 'btn-primary' if a.state in ['Pending', 'Overdue'] else 'btn-outline' }}">
+          {{ icon('upload', size=14) }} {{ 'Submit' if a.state in ['Pending', 'Overdue'] else 'Update submission' }}
+        </span>
+        {% if a.submitted_at %}<span class="small muted" style="margin-left:8px">Submitted {{ a.submitted_at|dt }}</span>{% endif %}
+      </summary>
+      <form class="panel stack" style="gap:12px" method="post" enctype="multipart/form-data" action="{{ url_for('student.submit_assignment', assignment_id=a.id) }}">
+        {{ csrf_field() }}
+        <div class="field"><label>Your answer</label><textarea name="answer" placeholder="Type your answer or add notes about your file">{{ a.answer or '' }}</textarea></div>
+        <div class="field"><label>Attach a file <span class="muted">(optional)</span></label><input type="file" name="file">
+          <span class="hint">PDF, Word, PowerPoint, ZIP, images, .py or .ino — up to 10 MB.{% if a.file_name %} Current file: {{ a.file_name.split('_', 2)[-1] }}{% endif %}</span></div>
+        <div><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', size=14) }} {{ 'Submit assignment' if not a.sub_id else 'Save changes' }}</button></div>
+      </form>
+    </details>
+  {% endif %}
+</div>
+{%- endmacro %}

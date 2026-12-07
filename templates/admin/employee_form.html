@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% set page_title = ('Edit ' ~ emp.name) if emp else 'Add employee' %}
+{% block page_sub %}{{ 'Update details, status or portal access' if emp else 'Create an employee record and, for trainers, a staff login' }}{% endblock %}
+{% block content %}
+{% set v = request.form if request.method == 'POST' else (emp or {}) %}
+<a class="btn btn-ghost btn-sm mb" href="{{ url_for('admin.employees') }}">{{ icon('back', size=14) }} Employees</a>
+<form method="post" class="grid cols-3">
+  {{ csrf_field() }}
+  <div class="card span-2">
+    <div class="card-head"><h2>Employee details</h2></div>
+    <div class="card-body form-grid">
+      <div class="field"><label>Employee code</label><input type="text" name="emp_code" value="{{ v.emp_code or next_code }}" required></div>
+      <div class="field"><label>Full name</label><input type="text" name="name" value="{{ v.name or '' }}" required></div>
+      <div class="field"><label>Designation</label><input type="text" name="designation" value="{{ v.designation or '' }}" placeholder="e.g. Robotics Trainer"></div>
+      <div class="field"><label>Department</label><input type="text" name="department" value="{{ v.department or '' }}" list="depts">
+        <datalist id="depts">{% for d in depts %}<option value="{{ d }}">{% endfor %}</datalist></div>
+      <div class="field"><label>Email</label><input type="email" name="email" value="{{ v.email or '' }}"></div>
+      <div class="field"><label>Phone</label><input type="tel" name="phone" value="{{ v.phone or '' }}"></div>
+      <div class="field"><label>Monthly salary (₹)</label><input type="number" name="salary" min="0" step="1" value="{{ v.salary or '' }}"></div>
+      <div class="field"><label>Joining date</label><input type="date" name="join_date" value="{{ v.join_date or '' }}"></div>
+      <div class="field full"><label>Status</label>
+        <div class="seg">{% for s in statuses %}<input type="radio" id="st{{ loop.index }}" name="status" value="{{ s }}" {{ 'checked' if (v.status or 'Active') == s }}><label class="{{ 'p' if s == 'Active' else ('l' if s == 'On Leave' else 'a') }}" for="st{{ loop.index }}">{{ s }}</label>{% endfor %}</div>
+        <span class="hint">Inactive employees can't sign in.</span></div>
+    </div>
+  </div>
+  <div class="stack" style="align-self:start">
+    <div class="card">
+      <div class="card-head"><div><h2>Portal login</h2><p>{{ 'Change the username or set a new password' if emp and emp.username else 'Give trainers a staff login to manage subjects, attendance and certificates' }}</p></div></div>
+      <div class="card-body stack" style="gap:12px">
+        <div class="field"><label>Username</label><input type="text" name="username" value="{{ v.username or '' }}" autocomplete="off" placeholder="{{ 'Leave blank for no login' if not (emp and emp.username) }}"></div>
+        <div class="field"><label>{{ 'New password' if emp and emp.username else 'Password' }}</label><input type="password" name="password" autocomplete="new-password" placeholder="{{ 'Leave blank to keep the current one' if emp and emp.username else 'At least ' ~ min_password ~ ' characters' }}"></div>
+      </div>
+    </div>
+    <button class="btn btn-primary btn-block" type="submit" style="height:44px">{{ icon('check', size=16) }} {{ 'Save changes' if emp else 'Add employee' }}</button>
+  </div>
+</form>
+{% endblock %}

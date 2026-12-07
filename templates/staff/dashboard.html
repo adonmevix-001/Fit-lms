@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import stat, empty, badge %}
+{% set page_title = "Dashboard" %}
+{% block page_sub %}{{ g.employee.designation }} · {{ g.employee.department }}{% endblock %}
+{% block content %}
+<div class="hero mb">
+  <h2>Hello, {{ g.user.full_name.split()[0] }}</h2>
+  <p>{{ subjects|length }} subject{{ 's' if subjects|length != 1 }} · {{ taught|length }} class{{ 'es' if taught|length != 1 }} logged today · {{ subjects|length - marked|length }} attendance sheet{{ 's' if (subjects|length - marked|length) != 1 }} still open</p>
+  <img class="hero-logo" src="{{ static_url('img/logo.jpg') }}" alt="">
+</div>
+
+<div class="grid cols-4 mb">
+  {{ stat('My subjects', subjects|length, (subjects|map(attribute='class_name')|unique|list|length) ~ ' classes', 'layers', 'blue') }}
+  {{ stat('Attendance today', marked|length ~ ' / ' ~ subjects|length, 'Subjects marked', 'calendar', 'green' if marked|length == subjects|length else 'orange') }}
+  {{ stat('To grade', to_grade, 'Submissions waiting', 'clipboard', 'violet') }}
+  {{ stat('Certificates issued', certs, 'By you', 'award', 'navy') }}
+</div>
+
+<div class="grid cols-3">
+  <div class="card span-2">
+    <div class="card-head"><div><h2>My subjects</h2><p>Quick actions for today</p></div><a class="btn btn-ghost btn-sm" href="{{ url_for('staff.subjects') }}">Manage</a></div>
+    {% if subjects %}
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Subject</th><th>Class</th><th>Syllabus</th><th>Today</th><th></th></tr></thead>
+      <tbody>
+      {% for s in subjects %}
+        {% set p = ((s.done * 100 / s.units)|round|int) if s.units else 0 %}
+        <tr>
+          <td><a class="cell-title" href="{{ url_for('staff.subject_detail', subject_id=s.id) }}">{{ s.name }}</a><div class="cell-sub">{{ s.code }} · {{ s.students }} students</div></td>
+          <td><span class="tag tag-navy">{{ s.class_name }}</span></td>
+          <td style="min-width:120px"><div class="small muted">{{ s.done }}/{{ s.units }} units</div><div class="progress green"><span style="width:{{ p }}%"></span></div></td>
+          <td>{{ badge('Completed' if s.id in marked else 'Not marked') }}</td>
+          <td class="right nowrap">
+            <a class="btn btn-outline btn-sm" href="{{ url_for('staff.attendance', subject=s.id) }}">{{ icon('calendar', size=14) }} Attendance</a>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}{{ empty('No subjects yet', 'Add a subject to start teaching.', 'layers') }}{% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-head"><div><h2>Taught today</h2><p>Visible to students</p></div><a class="btn btn-primary btn-sm" href="{{ url_for('staff.topics') }}">{{ icon('plus', size=14) }} Add</a></div>
+    {% if taught %}
+    <div class="list">
+      {% for t in taught %}
+      <div class="list-item"><span class="dot"></span><div class="grow"><div class="cell-title">{{ t.topic }}</div><div class="small muted">{{ t.subject }} · {{ t.class_name }}</div></div></div>
+      {% endfor %}
+    </div>
+    {% else %}{{ empty('Nothing logged yet', "Add today's topics after class.", 'bulb') }}{% endif %}
+  </div>
+</div>
+{% endblock %}

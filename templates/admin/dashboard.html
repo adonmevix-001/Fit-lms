@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import stat, empty, badge %}
+{% set page_title = "Dashboard" %}
+{% block page_sub %}Overview of fees, people and classes{% endblock %}
+{% block content %}
+<div class="grid cols-4 mb">
+  {{ stat('Collected this month', stats.month_total|inr0, today.strftime('%B %Y'), 'rupee', 'green') }}
+  {{ stat('Outstanding fees', stats.outstanding|inr0, (stats.overdue|inr0) ~ ' overdue', 'wallet', 'orange') }}
+  {{ stat('Students', stats.students, ('Attendance today ' ~ stats.att_pct ~ '%') if stats.att_pct is not none else 'No attendance marked today', 'cap', 'blue') }}
+  {{ stat('Employees', stats.employees, (stats.staff_present ~ ' present today') if stats.staff_marked else 'Staff attendance not marked', 'briefcase', 'violet') }}
+</div>
+
+<div class="grid cols-3 mb">
+  <div class="card span-2">
+    <div class="card-head"><div><h2>Fee collections</h2><p>Verified payments, last 6 months</p></div><a class="btn btn-ghost btn-sm" href="{{ url_for('admin.payments') }}">Open ledger</a></div>
+    <div class="card-body">
+      <div class="bars" role="img" aria-label="Fee collections for the last six months">
+        {% for t in trend %}
+        {% set h = ((t.amount / peak) * 100)|round(1) %}
+        <div class="bar {{ 'now' if loop.last }}">
+          <div class="col" style="height: {{ h }}%">
+            {% if loop.last %}<span class="v">{{ t.amount|inr0 }}</span>{% endif %}
+            <span class="tip">{{ t.label }} · {{ t.amount|inr0 }}</span>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="bar-x">{% for t in trend %}<span>{{ t.label }}</span>{% endfor %}</div>
+      <table class="sr-only"><caption>Fee collections by month</caption>{% for t in trend %}<tr><th>{{ t.label }}</th><td>{{ t.amount|inr0 }}</td></tr>{% endfor %}</table>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-head"><div><h2>Quick actions</h2></div></div>
+    <div class="card-body stack" style="gap:10px">
+      <a class="btn btn-primary btn-block" href="{{ url_for('admin.payments') }}#record">{{ icon('rupee', size=16) }} Record a payment</a>
+      <a class="btn btn-outline btn-block" href="{{ url_for('admin.invoice_new') }}">{{ icon('file', size=16) }} Create invoice</a>
+      <a class="btn btn-outline btn-block" href="{{ url_for('admin.fees') }}">{{ icon('wallet', size=16) }} Assign fees</a>
+      <a class="btn btn-outline btn-block" href="{{ url_for('admin.employee_form') }}">{{ icon('briefcase', size=16) }} Add employee</a>
+      <a class="btn btn-outline btn-block" href="{{ url_for('admin.results') }}">{{ icon('chart', size=16) }} Enter results</a>
+      <div class="panel small" style="margin-top:4px">
+        <b>{{ stats.unpaid_invoices }}</b> unpaid invoice{{ 's' if stats.unpaid_invoices != 1 }} worth <b>{{ stats.unpaid_invoice_total|inr0 }}</b>
+        · <a href="{{ url_for('admin.invoices', status='Unpaid') }}">View</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="grid cols-2">
+  <div class="card">
+    <div class="card-head"><div><h2>Waiting for verification</h2><p>Online payments submitted by students</p></div>{% if pending %}<span class="badge b-warn">{{ pending|length }}</span>{% endif %}</div>
+    {% if pending %}
+    <div class="list">
+      {% for p in pending %}
+      <div class="list-item">
+        <div class="grow">
+          <div class="cell-title">{{ p.full_name }} <span class="muted small">· {{ p.roll_no }}</span></div>
+          <div class="small muted">{{ p.fee_title or 'Payment' }} · {{ p.method }} · <span class="mono">{{ p.reference }}</span> · {{ p.paid_on|d }}</div>
+        </div>
+        <b class="nowrap">{{ p.amount|inr }}</b>
+        <form method="post" action="{{ url_for('admin.payment_verify', payment_id=p.id) }}" class="inline">
+          {{ csrf_field() }}<input type="hidden" name="action" value="approve">
+          <button class="btn btn-success btn-sm">{{ icon('check', size=14) }} Verify</button>
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}{{ empty('Nothing to verify', 'New online payments will appear here.', 'check') }}{% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-head"><div><h2>Recent receipts</h2></div><a class="btn btn-ghost btn-sm" href="{{ url_for('admin.payments', status='Verified') }}">All</a></div>
+    {% if recent %}
+    <div class="table-wrap"><table class="table">
+      <tbody>
+      {% for p in recent %}
+        <tr>
+          <td><div class="cell-title">{{ p.full_name }}</div><div class="cell-sub mono">{{ p.receipt_no }}</div></td>
+          <td class="small muted nowrap">{{ p.paid_on|d }}<br>{{ p.method }}</td>
+          <td class="num"><b>{{ p.amount|inr }}</b></td>
+          <td class="right"><a class="btn btn-ghost btn-sm icon-btn" target="_blank" href="{{ url_for('documents.receipt', payment_id=p.id) }}" title="Receipt">{{ icon('printer', size=15) }}</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}{{ empty('No payments yet', '', 'receipt') }}{% endif %}
+  </div>
+</div>
+{% endblock %}

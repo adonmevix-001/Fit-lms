@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import badge %}
+{% set page_title = "Invoice " ~ inv.invoice_no %}
+{% block page_sub %}{{ inv.bill_to_name }} · issued {{ inv.issue_date|d }}{% endblock %}
+{% block content %}
+<div class="row between mb">
+  <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.invoices') }}">{{ icon('back', size=14) }} All invoices</a>
+  <div class="row">
+    <a class="btn btn-primary" target="_blank" href="{{ url_for('documents.invoice', invoice_id=inv.id) }}">{{ icon('printer', size=16) }} Print / PDF</a>
+  </div>
+</div>
+<div class="grid cols-3">
+  <div class="card span-2">
+    <div class="card-head">
+      <div><h2>{{ inv.bill_to_name }}</h2><p>{{ inv.bill_to_address or '' }}{% if inv.bill_to_email %} · {{ inv.bill_to_email }}{% endif %}{% if inv.bill_to_gstin %} · GSTIN {{ inv.bill_to_gstin }}{% endif %}</p></div>
+      {{ badge(inv.status) }}
+    </div>
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>#</th><th>Description</th><th class="num">Qty</th><th class="num">Rate</th><th class="num">Amount</th></tr></thead>
+      <tbody>
+      {% for it in items %}<tr><td>{{ loop.index }}</td><td>{{ it.description }}</td><td class="num">{{ '%g'|format(it.qty) }}</td><td class="num">{{ it.rate|inr }}</td><td class="num">{{ (it.qty * it.rate)|inr }}</td></tr>{% endfor %}
+      </tbody>
+      <tfoot>
+        <tr><td colspan="4" class="right">Subtotal</td><td class="num">{{ subtotal|inr }}</td></tr>
+        {% if discount %}<tr><td colspan="4" class="right">Discount</td><td class="num">− {{ discount|inr }}</td></tr>{% endif %}
+        {% if inv.tax_percent %}<tr><td colspan="4" class="right">GST @ {{ '%g'|format(inv.tax_percent) }}%</td><td class="num">{{ tax|inr }}</td></tr>{% endif %}
+        <tr><td colspan="4" class="right" style="font-size:15px">Total</td><td class="num" style="font-size:16px">{{ total|inr }}</td></tr>
+      </tfoot>
+    </table></div>
+    <div class="card-foot small"><b>In words:</b> {{ total|words }}{% if inv.notes %}<br><b>Notes:</b> {{ inv.notes }}{% endif %}</div>
+  </div>
+
+  <div class="stack" style="align-self:start">
+    <div class="card card-body">
+      <div class="small muted">Amount</div>
+      <div style="font-size:26px;font-weight:800;color:var(--ink)">{{ total|inr }}</div>
+      <div class="small muted">Due {{ inv.due_date|d }}</div>
+      <div class="stack mt" style="gap:8px">
+        {% if inv.status != 'Paid' %}
+        <form method="post" action="{{ url_for('admin.invoice_status', invoice_id=inv.id) }}">{{ csrf_field() }}<input type="hidden" name="status" value="Paid">
+          <button class="btn btn-success btn-block">{{ icon('check', size=16) }} Mark as paid</button></form>
+        {% endif %}
+        {% if inv.status != 'Unpaid' %}
+        <form method="post" action="{{ url_for('admin.invoice_status', invoice_id=inv.id) }}">{{ csrf_field() }}<input type="hidden" name="status" value="Unpaid">
+          <button class="btn btn-outline btn-block">Mark as unpaid</button></form>
+        {% endif %}
+        {% if inv.status != 'Cancelled' %}
+        <form method="post" action="{{ url_for('admin.invoice_status', invoice_id=inv.id) }}" onsubmit="return confirm('Cancel this invoice?')">{{ csrf_field() }}<input type="hidden" name="status" value="Cancelled">
+          <button class="btn btn-danger btn-block">{{ icon('x', size=16) }} Cancel invoice</button></form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

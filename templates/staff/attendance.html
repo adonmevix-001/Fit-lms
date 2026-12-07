@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import empty %}
+{% set page_title = "Attendance" %}
+{% block page_sub %}Mark who attended your class{% endblock %}
+{% block content %}
+{% if not subjects %}
+  <div class="card">{{ empty('No subjects assigned', 'Add a subject first under Manage Subjects.', 'layers') }}</div>
+{% else %}
+<form class="card card-pad mb filters" method="get">
+  <div class="field" style="min-width:260px"><label>Subject</label>
+    <select name="subject" onchange="this.form.submit()">
+      {% for s in subjects %}<option value="{{ s.id }}" {{ 'selected' if sub and s.id == sub.id }}>{{ s.name }} · {{ s.class_name }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="field"><label>Date</label><input type="date" name="date" value="{{ day }}" max="{{ today.isoformat() }}" onchange="this.form.submit()"></div>
+  <button class="btn btn-outline" type="submit" style="height:36px">Load</button>
+</form>
+
+<div class="grid cols-3">
+  <form class="card span-2" method="post" style="align-self:start">
+    {{ csrf_field() }}
+    <input type="hidden" name="subject" value="{{ sub.id }}">
+    <input type="hidden" name="date" value="{{ day }}">
+    <div class="card-head">
+      <div><h2>{{ sub.name }} · {{ sub.class_name }}</h2><p>{{ day|d('%A, %d %B %Y') }} · {{ 'Already marked — saving will update it' if already else 'Not marked yet' }}</p></div>
+      <div class="row">
+        <button type="button" class="btn btn-outline btn-sm" data-mark-all="Present">{{ icon('check', size=14) }} All present</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-mark-all="Absent">All absent</button>
+      </div>
+    </div>
+    {% if roster %}
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th style="width:120px">Roll no.</th><th>Student</th><th class="right">Status</th></tr></thead>
+      <tbody>
+      {% for st in roster %}
+        {% set cur = st.status or 'Present' %}
+        <tr>
+          <td class="mono">{{ st.roll_no }}</td>
+          <td class="cell-title">{{ st.full_name }}</td>
+          <td class="right">
+            <div class="seg">
+              <input type="radio" id="p{{ st.id }}" name="s{{ st.id }}" value="Present" {{ 'checked' if cur == 'Present' }}><label class="p" for="p{{ st.id }}">Present</label>
+              <input type="radio" id="l{{ st.id }}" name="s{{ st.id }}" value="Late" {{ 'checked' if cur == 'Late' }}><label class="l" for="l{{ st.id }}">Late</label>
+              <input type="radio" id="a{{ st.id }}" name="s{{ st.id }}" value="Absent" {{ 'checked' if cur == 'Absent' }}><label class="a" for="a{{ st.id }}">Absent</label>
+            </div>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    <div class="card-foot row between">
+      <span class="small muted">{{ roster|length }} students</span>
+      <button class="btn btn-primary" type="submit">{{ icon('check', size=16) }} Save attendance</button>
+    </div>
+    {% else %}{{ empty('No students in this class', 'Ask the office to add students to ' ~ sub.class_name ~ '.', 'users') }}{% endif %}
+  </form>
+
+  <div class="card" style="align-self:start">
+    <div class="card-head"><div><h2>Recent sessions</h2><p>{{ sub.code }}</p></div></div>
+    {% if history %}
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Date</th><th class="num">P</th><th class="num">L</th><th class="num">A</th></tr></thead>
+      <tbody>
+      {% for h in history %}
+        <tr><td><a href="?subject={{ sub.id }}&date={{ h.date }}">{{ h.date|d('%d %b') }}</a></td><td class="num" style="color:var(--green)">{{ h.present }}</td><td class="num" style="color:var(--amber)">{{ h.late }}</td><td class="num" style="color:var(--red)">{{ h.absent }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}<div class="card-body small muted">No sessions marked yet.</div>{% endif %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}
